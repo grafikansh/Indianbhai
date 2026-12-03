@@ -1,0 +1,6 @@
+{
+  "name": "INDIANBHAI",
+  "description": "INDIANBHAI — Open-World 3D Action Game created by Ansh. Playable in mobile, desktop, and smart TV browsers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
