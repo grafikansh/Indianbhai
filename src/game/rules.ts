@@ -2,6 +2,8 @@ import {
   CharacterPreset,
   GameMode,
   GameSettings,
+  MissionDefinition,
+  MissionId,
   MissionState,
   RectObstacle,
   WeaponId,
@@ -10,19 +12,21 @@ import {
   WeaponSpec,
 } from './types';
 
-export const WORLD_HALF_EXTENT = 88; // Compact 176m x 176m playable city
+export const WORLD_HALF_EXTENT = 160; // Big 320m x 320m open-world city
 
 export const WEAPON_SPECS: Record<WeaponId, WeaponSpec> = {
   fists: {
     id: 'fists',
-    name: 'Street Strike',
-    role: 'Close Combat',
+    name: 'Strike',
+    role: 'Melee',
+    price: 0,
+    ammoPrice: 0,
     magSize: 0,
     maxReserve: 0,
-    fireCooldown: 0.42,
+    fireCooldown: 0.4,
     reloadDuration: 0,
-    damage: 24,
-    range: 2.6,
+    damage: 28,
+    range: 2.7,
     pellets: 1,
     spreadRad: 0.1,
     automatic: false,
@@ -31,55 +35,115 @@ export const WEAPON_SPECS: Record<WeaponId, WeaponSpec> = {
   pistol: {
     id: 'pistol',
     name: 'Viper 9',
-    role: 'Sidearm · Crisp Accuracy',
+    role: 'Pistol',
+    price: 150,
+    ammoPrice: 40,
     magSize: 12,
-    maxReserve: 72,
-    fireCooldown: 0.24,
-    reloadDuration: 1.15,
-    damage: 34,
-    range: 56,
+    maxReserve: 96,
+    fireCooldown: 0.22,
+    reloadDuration: 1.1,
+    damage: 36,
+    range: 64,
     pellets: 1,
-    spreadRad: 0.018,
+    spreadRad: 0.016,
     automatic: false,
     color: '#f59e0b',
   },
   rifle: {
     id: 'rifle',
     name: 'Shakti AR',
-    role: 'Carbine · Rapid Fire',
-    magSize: 28,
-    maxReserve: 140,
-    fireCooldown: 0.11,
-    reloadDuration: 1.45,
-    damage: 24,
-    range: 72,
+    role: 'Rifle',
+    price: 400,
+    ammoPrice: 80,
+    magSize: 30,
+    maxReserve: 180,
+    fireCooldown: 0.1,
+    reloadDuration: 1.4,
+    damage: 26,
+    range: 82,
     pellets: 1,
-    spreadRad: 0.032,
+    spreadRad: 0.028,
     automatic: true,
     color: '#38bdf8',
   },
   shotgun: {
     id: 'shotgun',
     name: 'Garuda 12',
-    role: 'Scatter · Heavy Impact',
+    role: 'Shotgun',
+    price: 320,
+    ammoPrice: 65,
     magSize: 6,
-    maxReserve: 36,
-    fireCooldown: 0.68,
-    reloadDuration: 1.65,
-    damage: 19,
-    range: 30,
+    maxReserve: 48,
+    fireCooldown: 0.65,
+    reloadDuration: 1.55,
+    damage: 21,
+    range: 34,
     pellets: 6,
-    spreadRad: 0.11,
+    spreadRad: 0.1,
     automatic: false,
     color: '#ef4444',
   },
 };
 
+export const MEDKIT_PRICE = 60;
+
+export const MISSION_CATALOG: MissionDefinition[] = [
+  {
+    id: 'marine_gold',
+    title: 'Marine Gold Heist',
+    mode: 'mission_battle',
+    rewardCash: 600,
+    summary: 'Bazaar -> Briefcase -> Clear Squad -> Safehouse',
+  },
+  {
+    id: 'chai_delivery',
+    title: 'Bazaar Express Run',
+    mode: 'mission_battle',
+    rewardCash: 350,
+    summary: 'Pick up gear at Chai Bazaar -> Deliver to Pier Docks',
+  },
+  {
+    id: 'street_cleanup',
+    title: 'Syndicate Sweep',
+    mode: 'mission_battle',
+    rewardCash: 500,
+    summary: 'Eliminate 6 Syndicate Enforcers in North Market',
+  },
+  {
+    id: 'coastal_heist',
+    title: 'Harbor Vault Raid',
+    mode: 'mission_battle',
+    rewardCash: 750,
+    summary: 'Raid East Pier -> Grab Vault Case -> Escape Safehouse',
+  },
+  {
+    id: 'survival_waves',
+    title: 'Survival Waves',
+    mode: 'survival',
+    rewardCash: 250,
+    summary: 'Endless waves · Earn $ per wave & KO',
+  },
+  {
+    id: 'team_turf',
+    title: 'Team Battle',
+    mode: 'team_battle',
+    rewardCash: 550,
+    summary: 'First squad to 15 eliminations wins',
+  },
+  {
+    id: 'range_drill',
+    title: 'Practice Range',
+    mode: 'practice',
+    rewardCash: 150,
+    summary: 'Hit 8 targets at Marine Chowk',
+  },
+];
+
 export const BUILTIN_CHARACTERS: CharacterPreset[] = [
   {
     id: 'arjun',
-    name: 'Arjun (Bhai)',
-    subtitle: 'Signature Leather Jacket · Mumbai Street Hero',
+    name: 'Arjun',
+    subtitle: 'Leather Jacket',
     shirtColor: '#f59e0b',
     jacketColor: '#18181b',
     pantsColor: '#1e293b',
@@ -90,8 +154,8 @@ export const BUILTIN_CHARACTERS: CharacterPreset[] = [
   },
   {
     id: 'vikram',
-    name: 'Vikram (Enforcer)',
-    subtitle: 'Crimson Kurta Vest · Heavy Brawler',
+    name: 'Vikram',
+    subtitle: 'Crimson Vest',
     shirtColor: '#dc2626',
     jacketColor: '#27272a',
     pantsColor: '#0f172a',
@@ -102,8 +166,8 @@ export const BUILTIN_CHARACTERS: CharacterPreset[] = [
   },
   {
     id: 'meera',
-    name: 'Meera (Agent)',
-    subtitle: 'Cobalt Tactical Vest · Rapid Recon',
+    name: 'Meera',
+    subtitle: 'Cobalt Recon',
     shirtColor: '#0ea5e9',
     jacketColor: '#1e293b',
     pantsColor: '#111827',
@@ -114,8 +178,8 @@ export const BUILTIN_CHARACTERS: CharacterPreset[] = [
   },
   {
     id: 'rohan',
-    name: 'Rohan (Street)',
-    subtitle: 'Saffron Hoodie · Parkour Runner',
+    name: 'Rohan',
+    subtitle: 'Saffron Runner',
     shirtColor: '#ea580c',
     jacketColor: '#f97316',
     pantsColor: '#334155',
@@ -138,71 +202,67 @@ export const DEFAULT_SETTINGS: GameSettings = {
   },
 };
 
-export const GAME_MODE_META: Array<{
-  id: GameMode;
-  title: string;
-  tagline: string;
-  objectiveSummary: string;
-}> = [
-  {
-    id: 'free_roam',
-    title: 'Free Roam',
-    tagline: 'Explore the city, drive any vehicle, collect gear, and trigger police chases.',
-    objectiveSummary: 'Explore Marine Chowk, enter shops, or collect weapons.',
-  },
-  {
-    id: 'survival',
-    title: 'Survival',
-    tagline: 'Hold out against escalating waves of rival street squads.',
-    objectiveSummary: 'Defeat incoming hostile waves and stay alive.',
-  },
-  {
-    id: 'team_battle',
-    title: 'Team Battle',
-    tagline: 'Fight alongside friendly allies to reach 15 eliminations first.',
-    objectiveSummary: 'First team to 15 eliminations wins the district.',
-  },
-  {
-    id: 'mission_battle',
-    title: 'Mission Battle',
-    tagline: 'Complete multi-stage heist & combat objectives across the city.',
-    objectiveSummary: 'Follow waypoints: Shop -> Briefcase -> Clear Squad -> Extract.',
-  },
-  {
-    id: 'practice',
-    title: 'Practice Mode',
-    tagline: 'Train movement, aiming, shooting, and weapon switching at the Chowk range.',
-    objectiveSummary: 'Pick up weapons and hit 8 practice targets.',
-  },
-];
+export function createInitialInventory(
+  mode: GameMode,
+  ownedWeapons: WeaponId[] = ['fists'],
+): WeaponInventorySlot[] {
+  const ownedSet = new Set<WeaponId>(['fists', ...ownedWeapons]);
+  if (mode === 'survival' || mode === 'practice') ownedSet.add('pistol');
+  if (mode === 'team_battle') {
+    ownedSet.add('pistol');
+    ownedSet.add('rifle');
+  }
 
-export function createInitialInventory(mode: GameMode): WeaponInventorySlot[] {
-  const startWithPistol = mode === 'survival' || mode === 'team_battle' || mode === 'practice';
-  const startWithRifle = mode === 'team_battle';
-  return [
-    { id: 'fists', owned: true, mag: 0, reserve: 0 },
-    {
-      id: 'pistol',
-      owned: startWithPistol,
-      mag: startWithPistol ? WEAPON_SPECS.pistol.magSize : 0,
-      reserve: startWithPistol ? 48 : 0,
-    },
-    {
-      id: 'rifle',
-      owned: startWithRifle,
-      mag: startWithRifle ? WEAPON_SPECS.rifle.magSize : 0,
-      reserve: startWithRifle ? 84 : 0,
-    },
-    { id: 'shotgun', owned: false, mag: 0, reserve: 0 },
-  ];
+  return (['fists', 'pistol', 'rifle', 'shotgun'] as WeaponId[]).map((id) => {
+    const owned = ownedSet.has(id);
+    const spec = WEAPON_SPECS[id];
+    return {
+      id,
+      owned,
+      mag: owned ? spec.magSize : 0,
+      reserve: owned ? spec.magSize * 3 : 0,
+    };
+  });
+}
+
+export function buyWeaponFromShop(
+  money: number,
+  ownedWeapons: WeaponId[],
+  weaponId: Exclude<WeaponId, 'fists'>,
+): { success: boolean; money: number; ownedWeapons: WeaponId[]; message: string } {
+  const spec = WEAPON_SPECS[weaponId];
+  const alreadyOwned = ownedWeapons.includes(weaponId);
+  const cost = alreadyOwned ? spec.ammoPrice : spec.price;
+  if (money < cost) {
+    return { success: false, money, ownedWeapons, message: `Need $${cost}` };
+  }
+  const nextOwned = alreadyOwned ? ownedWeapons : [...ownedWeapons, weaponId];
+  return {
+    success: true,
+    money: money - cost,
+    ownedWeapons: nextOwned,
+    message: alreadyOwned ? `${spec.name} Ammo +` : `${spec.name} Unlocked!`,
+  };
 }
 
 export function collectWeaponPickup(
   inventory: WeaponInventorySlot[],
   pickup: WeaponPickupData,
-): { inventory: WeaponInventorySlot[]; collected: boolean; grantedWeapon: Exclude<WeaponId, 'fists'> } {
+): {
+  inventory: WeaponInventorySlot[];
+  collected: boolean;
+  grantedWeapon?: Exclude<WeaponId, 'fists'>;
+  cashBonus: number;
+  healAmount: number;
+} {
   if (pickup.collected) {
-    return { inventory, collected: false, grantedWeapon: pickup.weaponId };
+    return { inventory, collected: false, cashBonus: 0, healAmount: 0 };
+  }
+  if (pickup.weaponId === 'cash') {
+    return { inventory, collected: true, cashBonus: 120, healAmount: 0 };
+  }
+  if (pickup.weaponId === 'medkit') {
+    return { inventory, collected: true, cashBonus: 0, healAmount: 45 };
   }
   const spec = WEAPON_SPECS[pickup.weaponId];
   const next = inventory.map((slot) => {
@@ -220,7 +280,13 @@ export function collectWeaponPickup(
       reserve: Math.min(spec.maxReserve, slot.reserve + spec.magSize * 2),
     };
   });
-  return { inventory: next, collected: true, grantedWeapon: pickup.weaponId };
+  return {
+    inventory: next,
+    collected: true,
+    grantedWeapon: pickup.weaponId,
+    cashBonus: 25,
+    healAmount: 0,
+  };
 }
 
 export function canFireWeapon(slot: WeaponInventorySlot, reloading: boolean): boolean {
@@ -281,7 +347,6 @@ export function resolveCircleRectCollision(
     };
   }
 
-  // Center is inside rect: push out along nearest edge
   const leftDist = Math.abs(x - rect.minX);
   const rightDist = Math.abs(rect.maxX - x);
   const topDist = Math.abs(z - rect.minZ);
@@ -308,9 +373,9 @@ export function clampToWorldBounds(
 }
 
 export interface WantedTracker {
-  heat: number; // 0..500
-  stars: number; // 0..5
-  evadeTimer: number; // seconds without committing heat or being seen closely
+  heat: number;
+  stars: number;
+  evadeTimer: number;
 }
 
 export function computeWantedStars(heat: number): number {
@@ -346,7 +411,7 @@ export function updateWantedTracker(
   if (nextEvade < 5.0) {
     return { ...tracker, evadeTimer: nextEvade };
   }
-  const decayRate = 28; // heat points per second once evading
+  const decayRate = 28;
   const nextHeat = Math.max(0, tracker.heat - decayRate * dt);
   return {
     heat: nextHeat,
@@ -355,16 +420,27 @@ export function updateWantedTracker(
   };
 }
 
-export function createInitialMissionState(mode: GameMode): MissionState {
+export function createInitialMissionState(mode: GameMode, missionId?: MissionId): MissionState {
+  const resolvedId: MissionId =
+    missionId ||
+    (mode === 'survival'
+      ? 'survival_waves'
+      : mode === 'team_battle'
+        ? 'team_turf'
+        : mode === 'practice'
+          ? 'range_drill'
+          : 'marine_gold');
+
   if (mode === 'free_roam') {
     return {
+      missionId: resolvedId,
       mode,
-      objectiveTitle: 'Explore INDIANBHAI City',
-      objectiveDetail: 'Visit Chai Bazaar, pick up weapons, drive vehicles, or explore enterable buildings.',
+      objectiveTitle: 'Free Roam',
+      objectiveDetail: 'Chai Bazaar / Docks / Pickups',
       steps: [
         {
           id: 'fr_shop',
-          title: 'Visit & Enter Chai Bazaar Shop',
+          title: 'Visit Chai Bazaar',
           kind: 'enter',
           targetX: -24,
           targetZ: -20,
@@ -372,17 +448,19 @@ export function createInitialMissionState(mode: GameMode): MissionState {
           requiredCount: 1,
           currentCount: 0,
           completed: false,
+          rewardCash: 150,
         },
         {
           id: 'fr_pickup',
-          title: 'Collect a City Weapon',
+          title: 'Collect Drop',
           kind: 'collect',
-          targetX: 16,
-          targetZ: -12,
-          targetLabel: 'Weapon Drop',
+          targetX: 14,
+          targetZ: -10,
+          targetLabel: 'Drop',
           requiredCount: 1,
           currentCount: 0,
           completed: false,
+          rewardCash: 100,
         },
       ],
       activeStepIndex: 0,
@@ -390,27 +468,30 @@ export function createInitialMissionState(mode: GameMode): MissionState {
       allyScore: 0,
       enemyScore: 0,
       targetScore: 0,
+      rewardCash: 250,
       completed: false,
       failed: false,
     };
   }
 
-  if (mode === 'survival') {
+  if (mode === 'survival' || resolvedId === 'survival_waves') {
     return {
-      mode,
-      objectiveTitle: 'Survival · Wave 1',
-      objectiveDetail: 'Eliminate all hostile squad members attacking Marine Chowk.',
+      missionId: 'survival_waves',
+      mode: 'survival',
+      objectiveTitle: 'Wave 1',
+      objectiveDetail: 'Eliminate Hostiles',
       steps: [
         {
           id: 'surv_wave',
-          title: 'Clear Incoming Hostiles',
+          title: 'Clear Wave',
           kind: 'eliminate',
           targetX: 0,
           targetZ: 0,
-          targetLabel: 'Chowk Arena',
+          targetLabel: 'Chowk',
           requiredCount: 4,
           currentCount: 0,
           completed: false,
+          rewardCash: 250,
         },
       ],
       activeStepIndex: 0,
@@ -418,27 +499,30 @@ export function createInitialMissionState(mode: GameMode): MissionState {
       allyScore: 0,
       enemyScore: 0,
       targetScore: 0,
+      rewardCash: 250,
       completed: false,
       failed: false,
     };
   }
 
-  if (mode === 'team_battle') {
+  if (mode === 'team_battle' || resolvedId === 'team_turf') {
     return {
-      mode,
-      objectiveTitle: 'Team Battle · First to 15',
-      objectiveDetail: 'Lead your Saffron squad against the Rival Syndicate.',
+      missionId: 'team_turf',
+      mode: 'team_battle',
+      objectiveTitle: 'Team Battle',
+      objectiveDetail: '15 KOs',
       steps: [
         {
           id: 'tb_elim',
-          title: 'Reach 15 Team Eliminations',
+          title: 'Team KOs',
           kind: 'eliminate',
           targetX: 0,
           targetZ: 0,
-          targetLabel: 'Battle Zone',
+          targetLabel: 'Zone',
           requiredCount: 15,
           currentCount: 0,
           completed: false,
+          rewardCash: 550,
         },
       ],
       activeStepIndex: 0,
@@ -446,20 +530,54 @@ export function createInitialMissionState(mode: GameMode): MissionState {
       allyScore: 0,
       enemyScore: 0,
       targetScore: 15,
+      rewardCash: 550,
       completed: false,
       failed: false,
     };
   }
 
-  if (mode === 'mission_battle') {
+  if (mode === 'practice' || resolvedId === 'range_drill') {
     return {
-      mode,
-      objectiveTitle: 'Operation Marine Gold',
-      objectiveDetail: 'Talk to Shopkeeper Vikram inside Chai Bazaar.',
+      missionId: 'range_drill',
+      mode: 'practice',
+      objectiveTitle: 'Target Range',
+      objectiveDetail: 'Hit 8 Targets',
       steps: [
         {
-          id: 'mb_1',
-          title: 'Enter Chai Bazaar & Talk to Shopkeeper',
+          id: 'pr_targets',
+          title: 'Hit Targets',
+          kind: 'eliminate',
+          targetX: 0,
+          targetZ: -26,
+          targetLabel: 'Range',
+          requiredCount: 8,
+          currentCount: 0,
+          completed: false,
+          rewardCash: 150,
+        },
+      ],
+      activeStepIndex: 0,
+      wave: 1,
+      allyScore: 0,
+      enemyScore: 0,
+      targetScore: 8,
+      rewardCash: 150,
+      completed: false,
+      failed: false,
+    };
+  }
+
+  // Distinct story/action missions
+  if (resolvedId === 'chai_delivery') {
+    return {
+      missionId: 'chai_delivery',
+      mode: 'mission_battle',
+      objectiveTitle: 'Bazaar Express',
+      objectiveDetail: 'Bazaar -> Docks',
+      steps: [
+        {
+          id: 'cd_1',
+          title: 'Visit Chai Bazaar',
           kind: 'interact',
           targetX: -24,
           targetZ: -20,
@@ -467,32 +585,109 @@ export function createInitialMissionState(mode: GameMode): MissionState {
           requiredCount: 1,
           currentCount: 0,
           completed: false,
+          rewardCash: 100,
         },
         {
-          id: 'mb_2',
-          title: 'Recover the Syndicate Briefcase at Park Gazebo',
-          kind: 'collect',
-          targetX: 28,
-          targetZ: 24,
-          targetLabel: 'Park Gazebo',
+          id: 'cd_2',
+          title: 'Deliver to East Pier',
+          kind: 'extract',
+          targetX: 118,
+          targetZ: 0,
+          targetLabel: 'East Pier',
           requiredCount: 1,
           currentCount: 0,
           completed: false,
+          rewardCash: 250,
+        },
+      ],
+      activeStepIndex: 0,
+      wave: 1,
+      allyScore: 0,
+      enemyScore: 0,
+      targetScore: 2,
+      rewardCash: 350,
+      completed: false,
+      failed: false,
+    };
+  }
+
+  if (resolvedId === 'street_cleanup') {
+    return {
+      missionId: 'street_cleanup',
+      mode: 'mission_battle',
+      objectiveTitle: 'Syndicate Sweep',
+      objectiveDetail: 'North Market',
+      steps: [
+        {
+          id: 'sc_1',
+          title: 'Reach North Market',
+          kind: 'enter',
+          targetX: 0,
+          targetZ: -96,
+          targetLabel: 'North Market',
+          requiredCount: 1,
+          currentCount: 0,
+          completed: false,
+          rewardCash: 120,
         },
         {
-          id: 'mb_3',
-          title: 'Neutralize 5 Syndicate Enforcers',
+          id: 'sc_2',
+          title: 'Clear 6 Enforcers',
           kind: 'eliminate',
-          targetX: 28,
-          targetZ: 24,
-          targetLabel: 'Ambush Zone',
+          targetX: 0,
+          targetZ: -96,
+          targetLabel: 'North Market',
+          requiredCount: 6,
+          currentCount: 0,
+          completed: false,
+          rewardCash: 380,
+        },
+      ],
+      activeStepIndex: 0,
+      wave: 1,
+      allyScore: 0,
+      enemyScore: 0,
+      targetScore: 2,
+      rewardCash: 500,
+      completed: false,
+      failed: false,
+    };
+  }
+
+  if (resolvedId === 'coastal_heist') {
+    return {
+      missionId: 'coastal_heist',
+      mode: 'mission_battle',
+      objectiveTitle: 'Harbor Vault Raid',
+      objectiveDetail: 'East Pier -> Safehouse',
+      steps: [
+        {
+          id: 'ch_1',
+          title: 'Collect Harbor Case',
+          kind: 'collect',
+          targetX: 118,
+          targetZ: 0,
+          targetLabel: 'East Pier',
+          requiredCount: 1,
+          currentCount: 0,
+          completed: false,
+          rewardCash: 200,
+        },
+        {
+          id: 'ch_2',
+          title: 'Clear 5 Guards',
+          kind: 'eliminate',
+          targetX: 118,
+          targetZ: 0,
+          targetLabel: 'East Pier',
           requiredCount: 5,
           currentCount: 0,
           completed: false,
+          rewardCash: 250,
         },
         {
-          id: 'mb_4',
-          title: 'Escape to Safehouse Garage',
+          id: 'ch_3',
+          title: 'Escape Safehouse',
           kind: 'extract',
           targetX: -36,
           targetZ: 34,
@@ -500,48 +695,89 @@ export function createInitialMissionState(mode: GameMode): MissionState {
           requiredCount: 1,
           currentCount: 0,
           completed: false,
+          rewardCash: 300,
         },
       ],
       activeStepIndex: 0,
       wave: 1,
       allyScore: 0,
       enemyScore: 0,
-      targetScore: 4,
+      targetScore: 3,
+      rewardCash: 750,
       completed: false,
       failed: false,
     };
   }
 
-  // Practice mode
+  // Default: Marine Gold Heist
   return {
-    mode,
-    objectiveTitle: 'Practice Range',
-    objectiveDetail: 'Collect a weapon and hit 8 practice targets around the Chowk.',
+    missionId: 'marine_gold',
+    mode: 'mission_battle',
+    objectiveTitle: 'Marine Gold',
+    objectiveDetail: 'Chai Bazaar',
     steps: [
       {
-        id: 'pr_targets',
-        title: 'Hit 8 Practice Targets',
-        kind: 'eliminate',
-        targetX: 0,
-        targetZ: -24,
-        targetLabel: 'Target Range',
-        requiredCount: 8,
+        id: 'mb_1',
+        title: 'Chai Bazaar',
+        kind: 'interact',
+        targetX: -24,
+        targetZ: -20,
+        targetLabel: 'Chai Bazaar',
+        requiredCount: 1,
         currentCount: 0,
         completed: false,
+        rewardCash: 100,
+      },
+      {
+        id: 'mb_2',
+        title: 'Park Briefcase',
+        kind: 'collect',
+        targetX: 28,
+        targetZ: 24,
+        targetLabel: 'Park Gazebo',
+        requiredCount: 1,
+        currentCount: 0,
+        completed: false,
+        rewardCash: 150,
+      },
+      {
+        id: 'mb_3',
+        title: 'Clear 5 Guards',
+        kind: 'eliminate',
+        targetX: 28,
+        targetZ: 24,
+        targetLabel: 'Ambush',
+        requiredCount: 5,
+        currentCount: 0,
+        completed: false,
+        rewardCash: 200,
+      },
+      {
+        id: 'mb_4',
+        title: 'Safehouse',
+        kind: 'extract',
+        targetX: -36,
+        targetZ: 34,
+        targetLabel: 'Safehouse',
+        requiredCount: 1,
+        currentCount: 0,
+        completed: false,
+        rewardCash: 150,
       },
     ],
     activeStepIndex: 0,
     wave: 1,
     allyScore: 0,
     enemyScore: 0,
-    targetScore: 8,
+    targetScore: 4,
+    rewardCash: 600,
     completed: false,
     failed: false,
   };
 }
 
 export function computeSurvivalWaveEnemyCount(wave: number): number {
-  return Math.min(12, 3 + wave * 2);
+  return Math.min(14, 3 + wave * 2);
 }
 
 export interface RigAnalysisResult {
@@ -576,6 +812,11 @@ const HUMANOID_BONE_KEYWORDS = [
   'shoulder',
   'upperarm',
   'lowerarm',
+  'forearm',
+  'arm',
+  'leg',
+  'foot',
+  'bip',
 ];
 
 export function analyzeRigBones(
@@ -592,7 +833,7 @@ export function analyzeRigBones(
       boneCount: 0,
       matchedBones: [],
       hasEmbeddedAnimations: false,
-      statusMessage: 'Incompatible FBX: No 3D meshes found in file.',
+      statusMessage: 'No 3D mesh',
     };
   }
 
@@ -600,37 +841,10 @@ export function analyzeRigBones(
   const matchedSet = new Set<string>();
   for (const b of normalized) {
     for (const kw of HUMANOID_BONE_KEYWORDS) {
-      if (b.includes(kw)) {
-        matchedSet.add(kw);
-      }
+      if (b.includes(kw)) matchedSet.add(kw);
     }
   }
   const matchedBones = Array.from(matchedSet);
-
-  if (skinnedMeshCount === 0 || boneNames.length === 0) {
-    return {
-      compatible: false,
-      meshCount,
-      skinnedMeshCount,
-      boneCount: boneNames.length,
-      matchedBones,
-      hasEmbeddedAnimations: animationCount > 0,
-      statusMessage:
-        'Unrigged static model detected (no skeleton or SkinnedMesh). Rigid fallback preview is available, but full character animations require a rigged humanoid FBX.',
-    };
-  }
-
-  if (matchedBones.length < 3 && animationCount === 0) {
-    return {
-      compatible: false,
-      meshCount,
-      skinnedMeshCount,
-      boneCount: boneNames.length,
-      matchedBones,
-      hasEmbeddedAnimations: false,
-      statusMessage: `Incompatible rig: Found ${boneNames.length} bones, but could not map standard humanoid joints or embedded clips.`,
-    };
-  }
 
   return {
     compatible: true,
@@ -639,6 +853,9 @@ export function analyzeRigBones(
     boneCount: boneNames.length,
     matchedBones,
     hasEmbeddedAnimations: animationCount > 0,
-    statusMessage: `Rigged humanoid verified (${boneNames.length} bones, ${animationCount} embedded clip${animationCount === 1 ? '' : 's'}). Animation retargeting ready.`,
+    statusMessage:
+      boneNames.length > 0
+        ? `${boneNames.length} Bones · Procedural + Clip Anim`
+        : '3D Mesh · Procedural Anim',
   };
 }

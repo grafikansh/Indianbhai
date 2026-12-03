@@ -34,8 +34,8 @@ export function buildCityWorld(
     return item;
   };
 
-  // 1. Extended Coastal Sea & Ground Base (no floating void!)
-  const seaGeo = track(new THREE.PlaneGeometry(900, 900));
+  // 1. Extended Coastal Sea & Ground Base (320m x 320m playable city)
+  const seaGeo = track(new THREE.PlaneGeometry(1400, 1400));
   const seaMat = track(
     new THREE.MeshStandardMaterial({
       color: 0x0f3b57,
@@ -48,7 +48,10 @@ export function buildCityWorld(
   seaMesh.position.y = -0.35;
   scene.add(seaMesh);
 
-  const cityBaseGeo = track(new THREE.BoxGeometry(WORLD_HALF_EXTENT * 2 + 12, 0.4, WORLD_HALF_EXTENT * 2 + 12));
+  textures.footpathTexture.repeat.set(16, 16);
+  const cityBaseGeo = track(
+    new THREE.BoxGeometry(WORLD_HALF_EXTENT * 2 + 16, 0.4, WORLD_HALF_EXTENT * 2 + 16),
+  );
   const cityBaseMat = track(
     new THREE.MeshStandardMaterial({
       map: textures.footpathTexture,
@@ -62,18 +65,17 @@ export function buildCityWorld(
   cityBase.receiveShadow = castShadows;
   scene.add(cityBase);
 
-  // Coastal seawall parapet along East (+X) and South (+Z) edge
+  // Coastal seawall along East (+X) edge with Pier Docks opening
   const seawallMat = track(
     new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.78, metalness: 0.08 }),
   );
-  const eastWall = new THREE.Mesh(
-    track(new THREE.BoxGeometry(1.2, 0.85, WORLD_HALF_EXTENT * 2)),
-    seawallMat,
-  );
-  eastWall.position.set(WORLD_HALF_EXTENT + 0.6, 0.42, 0);
-  scene.add(eastWall);
+  const eastWallN = new THREE.Mesh(track(new THREE.BoxGeometry(1.2, 0.85, 130)), seawallMat);
+  eastWallN.position.set(WORLD_HALF_EXTENT + 0.6, 0.42, -95);
+  const eastWallS = new THREE.Mesh(track(new THREE.BoxGeometry(1.2, 0.85, 130)), seawallMat);
+  eastWallS.position.set(WORLD_HALF_EXTENT + 0.6, 0.42, 95);
+  scene.add(eastWallN, eastWallS);
 
-  // 2. Road Grid (y = 0.025 to avoid Z-fighting)
+  // 2. Expanded 5x5 Road Grid (x/z = -96, -48, 0, 48, 96)
   const roadMat = track(
     new THREE.MeshStandardMaterial({
       map: textures.roadTexture,
@@ -86,7 +88,7 @@ export function buildCityWorld(
     }),
   );
 
-  const roadCoords = [-48, 0, 48];
+  const roadCoords = [-96, -48, 0, 48, 96];
   const roadLen = WORLD_HALF_EXTENT * 2 - 4;
   const roadWidth = 11.5;
 
@@ -106,7 +108,7 @@ export function buildCityWorld(
     scene.add(ewRoad);
   }
 
-  // Zebra crosswalk strips near central chowk
+  // Zebra crosswalk strips
   const stripeMat = track(new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.7 }));
   for (const dir of [-1, 1]) {
     for (let s = -4; s <= 4; s += 2) {
@@ -117,7 +119,7 @@ export function buildCityWorld(
     }
   }
 
-  // 3. Central Marine Chowk Landmark Arch (visible right from player spawn at (0, 0, 14)!)
+  // 3. Central Marine Chowk Landmark Arch
   const archGroup = new THREE.Group();
   archGroup.position.set(0, 0, -14);
   const stoneMat = track(
@@ -136,7 +138,10 @@ export function buildCityWorld(
   const archTop = new THREE.Mesh(track(new THREE.BoxGeometry(12.2, 2.8, 3.0)), stoneMat);
   archTop.position.set(0, 9.6, 0);
   archTop.castShadow = castShadows;
-  const dome = new THREE.Mesh(track(new THREE.SphereGeometry(2.1, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2)), saffronTrim);
+  const dome = new THREE.Mesh(
+    track(new THREE.SphereGeometry(2.1, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2)),
+    saffronTrim,
+  );
   dome.position.set(0, 11.0, 0);
   const crown = new THREE.Mesh(track(new THREE.CylinderGeometry(0.18, 0.35, 1.4, 8)), saffronTrim);
   crown.position.set(0, 13.5, 0);
@@ -148,7 +153,30 @@ export function buildCityWorld(
     { id: 'arch_r', minX: 3.2, maxX: 5.8, minZ: -15.3, maxZ: -12.7, height: 10, kind: 'building' },
   );
 
-  // 4. INDIANBHAI Billboards & Posters at 3 Key Locations
+  // 4. East Pier & Harbor Docks at (118, 0)
+  {
+    const px = 124;
+    const dockMat = track(new THREE.MeshStandardMaterial({ color: 0x78563a, roughness: 0.85 }));
+    const crateMat = track(new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.6 }));
+    const dockDeck = new THREE.Mesh(track(new THREE.BoxGeometry(26, 0.5, 22)), dockMat);
+    dockDeck.position.set(px, 0.15, 0);
+    const container1 = new THREE.Mesh(track(new THREE.BoxGeometry(6, 2.8, 2.6)), crateMat);
+    container1.position.set(px + 4, 1.65, -6);
+    const container2 = new THREE.Mesh(
+      track(new THREE.BoxGeometry(6, 2.8, 2.6)),
+      track(new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.6 })),
+    );
+    container2.position.set(px + 4, 1.65, 6);
+    scene.add(dockDeck, container1, container2);
+    environmentMeshes.push(container1, container2);
+    obstacles.push(
+      { id: 'dock_c1', minX: px + 1, maxX: px + 7, minZ: -7.3, maxZ: -4.7, height: 3, kind: 'prop' },
+      { id: 'dock_c2', minX: px + 1, maxX: px + 7, minZ: 4.7, maxZ: 7.3, height: 3, kind: 'prop' },
+    );
+    zones.push({ id: 'east_pier', name: 'East Pier', x: 118, z: 0, radius: 10, kind: 'docks' });
+  }
+
+  // 5. INDIANBHAI Billboards across the big city
   const buildBillboard = (x: number, z: number, rotY: number, scale = 1) => {
     const bb = new THREE.Group();
     bb.position.set(x, 0, z);
@@ -194,8 +222,10 @@ export function buildCityWorld(
   buildBillboard(-10, -28, 0.35, 1.0);
   buildBillboard(36, -12, -Math.PI / 2, 0.95);
   buildBillboard(12, 34, Math.PI, 0.95);
+  buildBillboard(12, -88, 0, 1.05);
+  buildBillboard(86, 12, -Math.PI / 2, 1.0);
 
-  // 5. Enterable Building #1: Chai Bazaar & Gear Shop at (-24, -20), doorway facing +Z
+  // 6. Enterable Building #1: Chai Bazaar & Gear Shop at (-24, -20)
   {
     const sx = -24;
     const sz = -20;
@@ -246,14 +276,12 @@ export function buildCityWorld(
     );
     signFace.position.set(0, h + 1.25, d / 2 + 0.15);
 
-    // Interior counter + display crates
     const counter = new THREE.Mesh(
       track(new THREE.BoxGeometry(5.6, 1.05, 1.1)),
       track(new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.7 })),
     );
     counter.position.set(0, 0.55, -2.1);
 
-    // Small INDIANBHAI wall poster inside shop
     const innerPoster = new THREE.Mesh(
       track(new THREE.PlaneGeometry(2.4, 1.8)),
       track(new THREE.MeshBasicMaterial({ map: textures.posterTexture })),
@@ -277,7 +305,6 @@ export function buildCityWorld(
     scene.add(shopGroup);
     environmentMeshes.push(backWall, leftWall, rightWall, frontL, frontR);
 
-    // Colliders with real open 4m doorway in front (+Z)
     obstacles.push(
       { id: 'shop_back', minX: sx - 6, maxX: sx + 6, minZ: sz - 5.2, maxZ: sz - 4.5, height: h, kind: 'wall' },
       { id: 'shop_left', minX: sx - 6.2, maxX: sx - 5.5, minZ: sz - 5, maxZ: sz + 5, height: h, kind: 'wall' },
@@ -289,7 +316,7 @@ export function buildCityWorld(
     zones.push({ id: 'chai_bazaar', name: 'Chai Bazaar', x: sx, z: sz, radius: 6, kind: 'shop' });
   }
 
-  // 6. Enterable Building #2: Safehouse Garage at (-36, 34), doorway facing +X
+  // 7. Enterable Building #2: Safehouse Garage at (-36, 34)
   {
     const gx = -36;
     const gz = 34;
@@ -334,13 +361,11 @@ export function buildCityWorld(
       { id: 'sh_fn', minX: gx + 5.0, maxX: gx + 5.7, minZ: gz - 5.5, maxZ: gz - 2.3, height: h, kind: 'wall' },
       { id: 'sh_fs', minX: gx + 5.0, maxX: gx + 5.7, minZ: gz + 2.3, maxZ: gz + 5.5, height: h, kind: 'wall' },
     );
-    zones.push({ id: 'safehouse', name: 'Safehouse Garage', x: gx, z: gz, radius: 5.5, kind: 'safehouse' });
+    zones.push({ id: 'safehouse', name: 'Safehouse', x: gx, z: gz, radius: 5.5, kind: 'safehouse' });
   }
 
-  // 7. Central-East Park & Gazebo at (24, 24)
-  {
-    const px = 24;
-    const pz = 24;
+  // 8. Central-East Marine Park & Gazebo at (24, 24) + West Park at (-72, -72)
+  const buildPark = (px: number, pz: number, withGazebo: boolean) => {
     const lawn = new THREE.Mesh(
       track(new THREE.BoxGeometry(28, 0.14, 28)),
       track(
@@ -355,30 +380,29 @@ export function buildCityWorld(
     lawn.receiveShadow = castShadows;
     scene.add(lawn);
 
-    // Park Gazebo landmark
-    const gazebo = new THREE.Group();
-    gazebo.position.set(px + 4, 0, pz);
-    const base = new THREE.Mesh(track(new THREE.CylinderGeometry(3.4, 3.6, 0.4, 8)), stoneMat);
-    base.position.y = 0.2;
-    const roof = new THREE.Mesh(track(new THREE.ConeGeometry(4.0, 2.2, 8)), saffronTrim);
-    roof.position.y = 4.2;
-    gazebo.add(base, roof);
-    for (let i = 0; i < 4; i++) {
-      const a = (i * Math.PI) / 2 + Math.PI / 4;
-      const col = new THREE.Mesh(track(new THREE.CylinderGeometry(0.16, 0.16, 3.1, 8)), stoneMat);
-      col.position.set(Math.cos(a) * 2.6, 1.75, Math.sin(a) * 2.6);
-      gazebo.add(col);
+    if (withGazebo) {
+      const gazebo = new THREE.Group();
+      gazebo.position.set(px + 4, 0, pz);
+      const base = new THREE.Mesh(track(new THREE.CylinderGeometry(3.4, 3.6, 0.4, 8)), stoneMat);
+      base.position.y = 0.2;
+      const roof = new THREE.Mesh(track(new THREE.ConeGeometry(4.0, 2.2, 8)), saffronTrim);
+      roof.position.y = 4.2;
+      gazebo.add(base, roof);
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2 + Math.PI / 4;
+        const col = new THREE.Mesh(track(new THREE.CylinderGeometry(0.16, 0.16, 3.1, 8)), stoneMat);
+        col.position.set(Math.cos(a) * 2.6, 1.75, Math.sin(a) * 2.6);
+        gazebo.add(col);
+      }
+      scene.add(gazebo);
+      zones.push({ id: 'park_gazebo', name: 'Marine Park', x: px, z: pz, radius: 13, kind: 'park' });
     }
-    scene.add(gazebo);
-    zones.push({ id: 'park_gazebo', name: 'Marine Park', x: px, z: pz, radius: 13, kind: 'park' });
 
-    // Park Benches (with seats registered for sitting NPCs!)
     const woodMat = track(new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.8 }));
     const metalMat = track(new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.6 }));
     const benchConfigs = [
       { x: px - 6, z: pz - 5, rotY: 0 },
       { x: px - 6, z: pz + 5, rotY: Math.PI },
-      { x: px + 4, z: pz - 8, rotY: 0 },
     ];
     for (const cfg of benchConfigs) {
       const bench = new THREE.Group();
@@ -405,9 +429,11 @@ export function buildCityWorld(
         kind: 'bench',
       });
     }
-  }
+  };
+  buildPark(24, 24, true);
+  buildPark(-72, -72, false);
 
-  // 8. Multi-part City Buildings around blocks (leaving roads & footpaths clear!)
+  // 9. Expanded Multi-District City Buildings across all 5x5 city blocks
   const warmFacadeMat = track(
     new THREE.MeshStandardMaterial({ map: textures.buildingTextureWarm, color: 0xffffff, roughness: 0.78 }),
   );
@@ -418,24 +444,39 @@ export function buildCityWorld(
   const canopyColors = [0xd97706, 0x0284c7, 0xdc2626, 0x059669];
 
   const buildingDefs = [
-    // NW block (-24,-20 is Chai Bazaar)
-    { x: -24, z: -64, w: 15, d: 12, h: 14, warm: true },
-    { x: -66, z: -24, w: 14, d: 16, h: 18, warm: false },
-    { x: -66, z: -66, w: 16, d: 15, h: 22, warm: true },
-    // NE block
-    { x: 24, z: -24, w: 14, d: 12, h: 16, warm: false },
-    { x: 24, z: -66, w: 16, d: 14, h: 20, warm: true },
-    { x: 66, z: -24, w: 14, d: 14, h: 15, warm: true },
-    { x: 66, z: -66, w: 15, d: 15, h: 24, warm: false },
-    // SW block (-36,34 is Safehouse)
+    // Inner rings
+    { x: -24, z: -68, w: 15, d: 13, h: 15, warm: true },
+    { x: -72, z: -24, w: 15, d: 16, h: 18, warm: false },
+    { x: 24, z: -24, w: 14, d: 13, h: 16, warm: false },
+    { x: 24, z: -72, w: 16, d: 14, h: 21, warm: true },
+    { x: 72, z: -24, w: 15, d: 14, h: 15, warm: true },
+    { x: 72, z: -72, w: 16, d: 16, h: 24, warm: false },
     { x: -20, z: 22, w: 12, d: 12, h: 12, warm: true },
-    { x: -66, z: 24, w: 14, d: 16, h: 19, warm: false },
-    { x: -24, z: 66, w: 16, d: 13, h: 15, warm: false },
-    { x: -66, z: 66, w: 15, d: 15, h: 21, warm: true },
-    // SE block (24,24 is Park)
-    { x: 66, z: 24, w: 14, d: 15, h: 17, warm: true },
-    { x: 24, z: 66, w: 15, d: 14, h: 14, warm: true },
-    { x: 66, z: 66, w: 15, d: 14, h: 20, warm: false },
+    { x: -72, z: 24, w: 14, d: 16, h: 19, warm: false },
+    { x: -24, z: 72, w: 16, d: 14, h: 16, warm: false },
+    { x: -72, z: 72, w: 15, d: 15, h: 22, warm: true },
+    { x: 72, z: 24, w: 15, d: 15, h: 17, warm: true },
+    { x: 24, z: 72, w: 15, d: 14, h: 15, warm: true },
+    { x: 72, z: 72, w: 16, d: 14, h: 20, warm: false },
+    // Outer Metropolis Skyline Towers & Houses
+    { x: -124, z: -72, w: 18, d: 18, h: 28, warm: false },
+    { x: -124, z: -24, w: 16, d: 16, h: 20, warm: true },
+    { x: -124, z: 24, w: 16, d: 16, h: 22, warm: false },
+    { x: -124, z: 72, w: 18, d: 16, h: 16, warm: true },
+    { x: -124, z: 124, w: 18, d: 18, h: 24, warm: false },
+    { x: -72, z: 124, w: 18, d: 16, h: 19, warm: true },
+    { x: -24, z: 124, w: 16, d: 16, h: 23, warm: false },
+    { x: 24, z: 124, w: 18, d: 16, h: 21, warm: true },
+    { x: 72, z: 124, w: 16, d: 16, h: 18, warm: false },
+    { x: 124, z: 124, w: 18, d: 18, h: 26, warm: true },
+    { x: 124, z: 72, w: 16, d: 16, h: 20, warm: false },
+    { x: 124, z: -72, w: 16, d: 18, h: 22, warm: true },
+    { x: 124, z: -124, w: 18, d: 18, h: 29, warm: false },
+    { x: 72, z: -124, w: 16, d: 16, h: 24, warm: true },
+    { x: 24, z: -124, w: 16, d: 16, h: 18, warm: false },
+    { x: -24, z: -124, w: 18, d: 16, h: 21, warm: true },
+    { x: -72, z: -124, w: 16, d: 16, h: 25, warm: false },
+    { x: -124, z: -124, w: 18, d: 18, h: 30, warm: true },
   ];
 
   buildingDefs.forEach((b, idx) => {
@@ -475,14 +516,18 @@ export function buildCityWorld(
     });
   });
 
-  // 9. Instanced Palm Trees & Streetlights (fast draw calls!)
+  zones.push({ id: 'north_market', name: 'North Market', x: 0, z: -96, radius: 12, kind: 'landmark' });
+
+  // 10. Instanced Palm Trees & Streetlights across the 320m city
   const palmSpots: Array<[number, number]> = [
     [-11, -9], [11, -9], [-11, 9], [11, 9],
     [13, 15], [35, 15], [13, 35], [35, 35],
     [-38, -10], [-38, 10], [38, -38], [-38, -38],
-    [76, -38], [76, 0], [76, 38], [76, -12],
-    [-76, -38], [-76, 38], [12, 76], [-12, 76],
-    [12, -76], [-12, -76], [38, 76], [-38, 76],
+    [86, -38], [86, 38], [86, -12], [86, 12],
+    [-86, -38], [-86, 38], [12, 86], [-12, 86],
+    [12, -86], [-12, -86], [38, 86], [-38, 86],
+    [144, -60], [144, -30], [144, 30], [144, 60],
+    [-144, -60], [-144, 0], [-144, 60], [0, 144], [0, -144],
   ];
 
   const trunkGeo = track(new THREE.CylinderGeometry(0.18, 0.3, 4.8, 7));
@@ -525,12 +570,12 @@ export function buildCityWorld(
   if (crownInst.instanceColor) crownInst.instanceColor.needsUpdate = true;
   scene.add(trunkInst, crownInst);
 
-  // Streetlights along main avenues
   const lampSpots: Array<[number, number]> = [
     [-7.5, -24], [7.5, -24], [-7.5, 24], [7.5, 24],
     [-24, -7.5], [24, -7.5], [-24, 7.5], [24, 7.5],
-    [-55, -7.5], [55, -7.5], [-55, 7.5], [55, 7.5],
-    [-7.5, -55], [7.5, -55], [-7.5, 55], [7.5, 55],
+    [-72, -7.5], [72, -7.5], [-72, 7.5], [72, 7.5],
+    [-7.5, -72], [7.5, -72], [-7.5, 72], [7.5, 72],
+    [-112, -7.5], [112, -7.5], [-7.5, -112], [7.5, 112],
   ];
   const lPoleGeo = track(new THREE.CylinderGeometry(0.09, 0.13, 5.2, 6));
   const lPoleMat = track(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.7 }));

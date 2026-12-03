@@ -190,9 +190,9 @@ export class NpcManager {
   public spawnHostileWave(count: number, playerX: number, playerZ: number) {
     for (let i = 0; i < count; i++) {
       const angle = (i / Math.max(1, count)) * Math.PI * 2 + Math.random() * 0.4;
-      const dist = 26 + Math.random() * 16;
-      const sx = THREE.MathUtils.clamp(playerX + Math.cos(angle) * dist, -72, 72);
-      const sz = THREE.MathUtils.clamp(playerZ + Math.sin(angle) * dist, -72, 72);
+      const dist = 22 + Math.random() * 14;
+      const sx = THREE.MathUtils.clamp(playerX + Math.cos(angle) * dist, -142, 142);
+      const sz = THREE.MathUtils.clamp(playerZ + Math.sin(angle) * dist, -142, 142);
       this.addNpc('hostile', sx, sz, angle + Math.PI, 85);
     }
   }
@@ -202,8 +202,8 @@ export class NpcManager {
     const desired = wantedStars === 0 ? 1 : Math.min(5, wantedStars + 1);
     if (activePolice < desired) {
       const angle = Math.random() * Math.PI * 2;
-      const sx = THREE.MathUtils.clamp(playerX + Math.cos(angle) * 32, -74, 74);
-      const sz = THREE.MathUtils.clamp(playerZ + Math.sin(angle) * 32, -74, 74);
+      const sx = THREE.MathUtils.clamp(playerX + Math.cos(angle) * 32, -142, 142);
+      const sz = THREE.MathUtils.clamp(playerZ + Math.sin(angle) * 32, -142, 142);
       this.addNpc('police', sx, sz, 0, 110);
     }
   }
@@ -251,9 +251,9 @@ export class NpcManager {
       const dzToPlayer = playerZ - npc.z;
       const distToPlayer = Math.hypot(dxToPlayer, dzToPlayer);
 
-      // Distance-based visibility/perf culling for smart TV & mobile browsers
-      npc.controller.root.visible = distToPlayer < 95;
-      if (distToPlayer > 110) continue;
+      // Distance-based visibility/perf culling
+      npc.controller.root.visible = distToPlayer < 120;
+      if (distToPlayer > 140) continue;
 
       let moveX = 0;
       let moveZ = 0;
@@ -270,8 +270,8 @@ export class NpcManager {
         const wdz = npc.waypointZ - npc.z;
         const wdist = Math.hypot(wdx, wdz);
         if (wdist < 2.2) {
-          npc.waypointX = THREE.MathUtils.clamp(npc.x + (Math.random() - 0.5) * 40, -76, 76);
-          npc.waypointZ = THREE.MathUtils.clamp(npc.z + (Math.random() - 0.5) * 40, -76, 76);
+          npc.waypointX = THREE.MathUtils.clamp(npc.x + (Math.random() - 0.5) * 60, -140, 140);
+          npc.waypointZ = THREE.MathUtils.clamp(npc.z + (Math.random() - 0.5) * 60, -140, 140);
         } else {
           moveX = wdx / wdist;
           moveZ = wdz / wdist;
@@ -279,7 +279,6 @@ export class NpcManager {
           npc.yaw = Math.atan2(moveX, moveZ);
         }
       } else if (npc.role === 'friendly') {
-        // Seek nearest hostile
         let nearestHostile: NpcEntity | null = null;
         let minD = 999;
         for (const other of this.npcs) {
@@ -320,13 +319,12 @@ export class NpcManager {
       } else if (npc.role === 'hostile' || npc.role === 'police') {
         const isAggressivePolice = npc.role === 'police' && wantedStars > 0;
         if (npc.role === 'police' && !isAggressivePolice) {
-          // Calm patrol
           const wdx = npc.waypointX - npc.x;
           const wdz = npc.waypointZ - npc.z;
           const wdist = Math.hypot(wdx, wdz);
           if (wdist < 2.2) {
-            npc.waypointX = THREE.MathUtils.clamp(npc.x + (Math.random() - 0.5) * 32, -70, 70);
-            npc.waypointZ = THREE.MathUtils.clamp(npc.z + (Math.random() - 0.5) * 32, -70, 70);
+            npc.waypointX = THREE.MathUtils.clamp(npc.x + (Math.random() - 0.5) * 50, -135, 135);
+            npc.waypointZ = THREE.MathUtils.clamp(npc.z + (Math.random() - 0.5) * 50, -135, 135);
           } else {
             moveX = wdx / wdist;
             moveZ = wdz / wdist;

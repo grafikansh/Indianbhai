@@ -3,27 +3,41 @@ import { CharacterModal } from './components/CharacterModal';
 import { CreditsModal } from './components/CreditsModal';
 import { GameHud } from './components/GameHud';
 import { MainMenu } from './components/MainMenu';
+import { MissionsModal } from './components/MissionsModal';
 import { PauseAndOutcomeModal } from './components/PauseAndOutcomeModal';
 import { SettingsModal } from './components/SettingsModal';
+import { ShopModal } from './components/ShopModal';
 import { IndianBhaiEngine } from './game/engine';
 import { BUILTIN_CHARACTERS, createInitialInventory } from './game/rules';
 import {
   loadActiveCharacterId,
   loadCustomCharacters,
+  loadMoney,
+  loadOwnedWeapons,
   loadSettings,
   saveActiveCharacterId,
   saveCustomCharacters,
   saveSettings,
 } from './game/storage';
-import { CharacterPreset, GameMode, GameSettings, GameState, HudSnapshot } from './game/types';
+import {
+  CharacterPreset,
+  GameMode,
+  GameSettings,
+  GameState,
+  HudSnapshot,
+  MissionId,
+  WeaponId,
+} from './game/types';
 
 const INITIAL_HUD: HudSnapshot = {
   health: 100,
   maxHealth: 100,
+  money: 300,
   score: 0,
   eliminations: 0,
   elapsedSeconds: 0,
   mode: 'free_roam',
+  missionId: 'marine_gold',
   equippedWeapon: 'fists',
   inventory: createInitialInventory('free_roam'),
   reloading: false,
@@ -36,8 +50,8 @@ const INITIAL_HUD: HudSnapshot = {
   nearbyPickup: null,
   nearbyVehicle: null,
   nearbyInteractable: null,
-  objectiveTitle: 'Explore INDIANBHAI City',
-  objectiveDetail: 'Explore the city',
+  objectiveTitle: 'Free Roam',
+  objectiveDetail: 'Chai Bazaar',
   objectiveMarker: null,
   wave: 1,
   allyScore: 0,
@@ -52,18 +66,39 @@ const INITIAL_HUD: HudSnapshot = {
   victory: false,
 };
 
+function requestLandscapeFullscreen() {
+  try {
+    const docEl = document.documentElement;
+    if (!document.fullscreenElement && docEl.requestFullscreen) {
+      docEl.requestFullscreen().catch(() => {});
+    }
+    const orientation = (screen as unknown as { orientation?: { lock?: (o: string) => Promise<void> } }).orientation;
+    orientation?.lock?.('landscape').catch(() => {});
+  } catch {
+    // Graceful no-op when fullscreen/orientation lock is blocked
+  }
+}
+
 export default function App() {
   const canvasMountRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<IndianBhaiEngine | null>(null);
 
   const [gameState, setGameState] = useState<GameState>('loading');
   const [selectedMode, setSelectedMode] = useState<GameMode>('free_roam');
-  const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
+  const [selectedMissionId, setSelectedMissionId] = useState<MissionId>('marine_gold');
+  const [hud, setHud] = useState<HudSnapshot>(() => ({
+    ...INITIAL_HUD,
+    money: loadMoney(),
+  }));
+  const [money, setMoney] = useState<number>(() => loadMoney());
+  const [ownedWeapons, setOwnedWeapons] = useState<WeaponId[]>(() => loadOwnedWeapons());
   const [settings, setSettings] = useState<GameSettings>(() => loadSettings());
   const [customChars, setCustomChars] = useState<CharacterPreset[]>(() => loadCustomCharacters());
   const [activeCharId, setActiveCharId] = useState<string>(() => loadActiveCharacterId());
   const [muted, setMuted] = useState(false);
 
+  const [showMissions, setShowMissions] = useState(false);
+  const [showShop, setShowShop] = useState(false);
   const [showCharacters, setShowCharacters] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showCredits, setShowCredits] = useState(false);
@@ -83,19 +118,28 @@ export default function App() {
     const engine = new IndianBhaiEngine(mount, initialSettings, {
       onHudUpdate: (snap) => setHud(snap),
       onStateChange: (next) => setGameState(next),
+      onEconomyChange: (nextMoney, nextOwned) => {
+        setMoney(nextMoney);
+        setOwnedWeapons(nextOwned);
+      },
       onReady: () => {},
     });
     engineRef.current = engine;
 
+    const econ = engine.getEconomy();
+    setMoney(econ.money);
+    setOwnedWeapons(econ.ownedWeapons);
+
     const params = new URLSearchParams(window.location.search);
     if (params.get('autostart') === '1') {
       const modeParam = params.get('mode') as GameMode | null;
+      const missionParam = params.get('mission') as MissionId | null;
       const startMode = modeParam || 'free_roam';
       setSelectedMode(startMode);
-      engine.startNewGame(startMode);
+      if (missionParam) setSelectedMissionId(missionParam);
+      engine.startNewGame(startMode, missionParam || undefined);
     }
 
-    // Apply persisted custom or selected character
     const savedId = loadActiveCharacterId();
     const savedList = [...BUILTIN_CHARACTERS, ...loadCustomCharacters()];
     const found = savedList.find((c) => c.id === savedId);
@@ -109,12 +153,16 @@ export default function App() {
     };
   }, []);
 
-  const handleStart = useCallback((mode: GameMode) => {
+  const handleStart = useCallback((mode: GameMode, missionId?: MissionId) => {
+    requestLandscapeFullscreen();
     setSelectedMode(mode);
+    if (missionId) setSelectedMissionId(missionId);
+    setShowMissions(false);
+    setShowShop(false);
     setShowCharacters(false);
     setShowSettings(false);
     setShowCredits(false);
-    engineRef.current?.startNewGame(mode);
+    engineRef.current?.startNewGame(mode, missionId);
   }, []);
 
   const handleSettingsChange = useCallback((next: GameSettings) => {
@@ -169,24 +217,26 @@ export default function App() {
           <div className="font-display text-5xl font-bold tracking-widest text-amber-400">
             INDIANBHAI
           </div>
-          <div className="mt-2 text-sm font-medium text-slate-300">Created by Ansh</div>
+          <div className="mt-2 text-sm font-medium text-slate-300">Ansh</div>
           <div className="mt-6 h-1.5 w-48 overflow-hidden rounded-full bg-slate-800">
             <div className="h-full w-2/3 animate-pulse bg-amber-500" />
           </div>
-          <div className="mt-2 text-xs text-slate-400">Loading 3D Open World...</div>
         </div>
       )}
 
-      {/* Main Menu */}
+      {/* Main Menu Lobby */}
       {gameState === 'title' && (
         <MainMenu
           selectedMode={selectedMode}
-          onSelectMode={setSelectedMode}
+          money={money}
           activeCharacter={activeCharacter}
           onStart={handleStart}
+          onOpenMissions={() => setShowMissions(true)}
+          onOpenShop={() => setShowShop(true)}
           onOpenCharacters={() => setShowCharacters(true)}
           onOpenSettings={() => setShowSettings(true)}
           onOpenCredits={() => setShowCredits(true)}
+          onRequestLandscape={requestLandscapeFullscreen}
         />
       )}
 
@@ -203,6 +253,11 @@ export default function App() {
           onReload={() => engineRef.current?.triggerReload()}
           onCycleWeapon={() => engineRef.current?.cycleWeapon()}
           onContextAction={() => engineRef.current?.triggerContextAction()}
+          onOpenShop={() => {
+            engineRef.current?.togglePause();
+            setShowShop(true);
+          }}
+          onRequestLandscape={requestLandscapeFullscreen}
           onPause={() => engineRef.current?.togglePause()}
           onToggleMute={() => {
             if (engineRef.current) setMuted(engineRef.current.toggleMute());
@@ -215,12 +270,35 @@ export default function App() {
         gameState={gameState}
         hud={hud}
         onResume={() => engineRef.current?.togglePause()}
-        onRestart={() => handleStart(selectedMode)}
+        onRestart={() => handleStart(selectedMode, selectedMissionId)}
+        onOpenShop={() => setShowShop(true)}
         onOpenSettings={() => setShowSettings(true)}
         onMainMenu={() => engineRef.current?.setGameState('title')}
       />
 
-      {/* Sub-Modals */}
+      {/* Missions Board */}
+      {showMissions && (
+        <MissionsModal
+          onLaunchMission={handleStart}
+          onClose={() => setShowMissions(false)}
+        />
+      )}
+
+      {/* Weapon & Medkit Shop */}
+      {showShop && (
+        <ShopModal
+          money={money}
+          ownedWeapons={ownedWeapons}
+          health={hud.health}
+          maxHealth={hud.maxHealth}
+          inGame={gameState === 'playing' || gameState === 'paused'}
+          onBuyWeapon={(weaponId) => engineRef.current?.buyWeapon(weaponId)}
+          onBuyMedkit={() => engineRef.current?.buyMedkit()}
+          onClose={() => setShowShop(false)}
+        />
+      )}
+
+      {/* Characters & FBX Import */}
       {showCharacters && (
         <CharacterModal
           characters={allCharacters}

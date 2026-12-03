@@ -194,18 +194,23 @@ export class VehicleManager {
 
   public spawnInitialVehicles() {
     this.clear();
-    // Parked player-ready vehicles near spawn & landmarks
+    // Parked player-ready vehicles near spawn & districts
     this.spawnVehicle('v_park_muscle', 'muscle', -6.5, 16, 0, false);
     this.spawnVehicle('v_park_auto', 'auto', 6.5, 10, Math.PI, false);
     this.spawnVehicle('v_park_bike', 'bike', -16, -12, Math.PI / 2, false);
     this.spawnVehicle('v_park_sedan', 'sedan', 18, 8, -Math.PI / 2, false);
+    this.spawnVehicle('v_park_muscle2', 'muscle', -40, 42, Math.PI / 2, false);
+    this.spawnVehicle('v_park_bike2', 'bike', 98, 6, 0, false);
+    this.spawnVehicle('v_park_auto2', 'auto', -8, -88, 0, false);
 
-    // Ambient AI road traffic along the main avenues
+    // Ambient AI road traffic along the 5x5 avenues
     this.spawnVehicle('v_ai_1', 'auto', 3, -36, 0, true, 'z', 1);
     this.spawnVehicle('v_ai_2', 'sedan', -3, 36, Math.PI, true, 'z', -1);
     this.spawnVehicle('v_ai_3', 'bike', -36, 3, Math.PI / 2, true, 'x', 1);
     this.spawnVehicle('v_ai_4', 'sedan', 36, -48 - 3, -Math.PI / 2, true, 'x', -1);
     this.spawnVehicle('v_ai_5', 'police', 48 + 3, -24, 0, true, 'z', 1);
+    this.spawnVehicle('v_ai_6', 'muscle', -96 + 3, 24, 0, true, 'z', 1);
+    this.spawnVehicle('v_ai_7', 'auto', 48, 96 - 3, -Math.PI / 2, true, 'x', -1);
   }
 
   public update(
@@ -227,7 +232,6 @@ export class VehicleManager {
       }
 
       if (v.occupiedByPlayer) {
-        // Wheels spin from player driving speed
         for (const w of v.wheels) w.rotation.x += v.speed * dt * 2.1;
         continue;
       }
@@ -237,7 +241,6 @@ export class VehicleManager {
         continue;
       }
 
-      // Police pursuit behavior when wantedStars > 0
       if (v.kind === 'police' && wantedStars > 0) {
         const dx = playerPos.x - v.x;
         const dz = playerPos.z - v.z;
@@ -250,7 +253,6 @@ export class VehicleManager {
         const desiredSpeed = dist > 9 ? 15 + wantedStars * 1.5 : 0;
         v.speed = THREE.MathUtils.damp(v.speed, desiredSpeed, 4, dt);
       } else {
-        // Traffic lane cruise + obstacle/player awareness
         const forwardX = Math.sin(v.yaw);
         const forwardZ = Math.cos(v.yaw);
         const distToPlayer = Math.hypot(playerPos.x - (v.x + forwardX * 5), playerPos.z - (v.z + forwardZ * 5));
@@ -260,14 +262,13 @@ export class VehicleManager {
             Math.hypot(other.x - (v.x + forwardX * 5.2), other.z - (v.z + forwardZ * 5.2)) < 3.6,
         );
 
-        const targetSpd = distToPlayer < 4.5 || blockedByOther ? 0 : 8.5;
+        const targetSpd = distToPlayer < 4.5 || blockedByOther ? 0 : 9.2;
         v.speed = THREE.MathUtils.damp(v.speed, targetSpd, 4.5, dt);
 
-        // Turn around smoothly at city perimeter
-        if (Math.abs(v.x) > 74 || Math.abs(v.z) > 74) {
+        if (Math.abs(v.x) > 142 || Math.abs(v.z) > 142) {
           v.yaw += Math.PI;
-          v.x = THREE.MathUtils.clamp(v.x, -72, 72);
-          v.z = THREE.MathUtils.clamp(v.z, -72, 72);
+          v.x = THREE.MathUtils.clamp(v.x, -140, 140);
+          v.z = THREE.MathUtils.clamp(v.z, -140, 140);
         }
       }
 

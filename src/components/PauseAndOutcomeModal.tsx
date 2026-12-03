@@ -1,5 +1,16 @@
 import React from 'react';
-import { Play, RotateCcw, Settings, Home, Trophy, ShieldAlert } from 'lucide-react';
+import {
+  Play,
+  RotateCcw,
+  Settings,
+  Home,
+  Trophy,
+  ShieldAlert,
+  DollarSign,
+  Crosshair,
+  Clock,
+  ShoppingBag,
+} from 'lucide-react';
 import { GameState, HudSnapshot } from '../game/types';
 
 interface PauseAndOutcomeModalProps {
@@ -7,6 +18,7 @@ interface PauseAndOutcomeModalProps {
   hud: HudSnapshot;
   onResume: () => void;
   onRestart: () => void;
+  onOpenShop: () => void;
   onOpenSettings: () => void;
   onMainMenu: () => void;
 }
@@ -16,6 +28,7 @@ export const PauseAndOutcomeModal: React.FC<PauseAndOutcomeModalProps> = ({
   hud,
   onResume,
   onRestart,
+  onOpenShop,
   onOpenSettings,
   onMainMenu,
 }) => {
@@ -34,27 +47,27 @@ export const PauseAndOutcomeModal: React.FC<PauseAndOutcomeModalProps> = ({
           )}
           <div>
             <h2 className="font-display text-2xl font-bold tracking-wider text-white">
-              {isPaused ? 'GAME PAUSED' : hud.victory ? 'MISSION COMPLETE' : 'KNOCKED OUT'}
+              {isPaused ? 'PAUSED' : hud.victory ? 'VICTORY' : 'KNOCKED OUT'}
             </h2>
-            <p className="text-xs text-slate-400">
-              {isPaused ? 'INDIANBHAI · Created by Ansh' : hud.outcomeReason}
+            <p className="text-xs font-semibold text-amber-300">
+              {isPaused ? 'INDIANBHAI · Ansh' : hud.outcomeReason}
             </p>
           </div>
         </div>
 
-        {/* Stat tiles */}
+        {/* Stat tiles with icons */}
         <div className="my-5 grid grid-cols-3 gap-2.5">
           <div className="rounded-md border border-slate-800 bg-slate-900/80 p-3 text-center">
-            <div className="text-[10px] uppercase tracking-wider text-slate-400">Score</div>
-            <div className="font-mono-num mt-0.5 text-lg font-bold text-amber-400">{hud.score}</div>
+            <DollarSign className="mx-auto h-4 w-4 text-emerald-400" />
+            <div className="font-mono-num mt-1 text-lg font-bold text-emerald-400">${hud.money}</div>
           </div>
           <div className="rounded-md border border-slate-800 bg-slate-900/80 p-3 text-center">
-            <div className="text-[10px] uppercase tracking-wider text-slate-400">Eliminations</div>
-            <div className="font-mono-num mt-0.5 text-lg font-bold text-white">{hud.eliminations}</div>
+            <Crosshair className="mx-auto h-4 w-4 text-amber-400" />
+            <div className="font-mono-num mt-1 text-lg font-bold text-white">{hud.eliminations}</div>
           </div>
           <div className="rounded-md border border-slate-800 bg-slate-900/80 p-3 text-center">
-            <div className="text-[10px] uppercase tracking-wider text-slate-400">Time</div>
-            <div className="font-mono-num mt-0.5 text-lg font-bold text-white">{hud.elapsedSeconds}s</div>
+            <Clock className="mx-auto h-4 w-4 text-sky-400" />
+            <div className="font-mono-num mt-1 text-lg font-bold text-white">{hud.elapsedSeconds}s</div>
           </div>
         </div>
 
@@ -67,7 +80,7 @@ export const PauseAndOutcomeModal: React.FC<PauseAndOutcomeModalProps> = ({
               className="flex min-h-[44px] items-center justify-center gap-2 rounded-md bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400"
             >
               <Play className="h-4 w-4 fill-slate-950" />
-              Resume Game
+              Resume
             </button>
           ) : (
             <button
@@ -77,40 +90,62 @@ export const PauseAndOutcomeModal: React.FC<PauseAndOutcomeModalProps> = ({
               className="flex min-h-[44px] items-center justify-center gap-2 rounded-md bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400"
             >
               <RotateCcw className="h-4 w-4" />
-              Play Again
+              Replay
             </button>
           )}
 
-          {isPaused && (
+          <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={onRestart}
-              className="flex min-h-[42px] items-center justify-center gap-2 rounded-md border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-100 hover:bg-slate-800"
+              onClick={onOpenShop}
+              className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-md border border-emerald-500/50 bg-slate-900 px-3 py-2 text-xs font-semibold text-emerald-400 hover:bg-slate-800"
             >
-              <RotateCcw className="h-4 w-4 text-amber-400" />
-              Restart Mode
+              <ShoppingBag className="h-4 w-4" />
+              Shop
             </button>
-          )}
+
+            {isPaused ? (
+              <button
+                type="button"
+                onClick={onRestart}
+                className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-100 hover:bg-slate-800"
+              >
+                <RotateCcw className="h-4 w-4 text-amber-400" />
+                Restart
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onMainMenu}
+                className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800"
+              >
+                <Home className="h-4 w-4" />
+                Lobby
+              </button>
+            )}
+          </div>
 
           {isPaused && (
-            <button
-              type="button"
-              onClick={onOpenSettings}
-              className="flex min-h-[42px] items-center justify-center gap-2 rounded-md border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-100 hover:bg-slate-800"
-            >
-              <Settings className="h-4 w-4 text-amber-400" />
-              Settings
-            </button>
-          )}
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-100 hover:bg-slate-800"
+              >
+                <Settings className="h-4 w-4 text-amber-400" />
+                Settings
+              </button>
 
-          <button
-            type="button"
-            onClick={onMainMenu}
-            className="flex min-h-[42px] items-center justify-center gap-2 rounded-md border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800"
-          >
-            <Home className="h-4 w-4" />
-            Main Menu
-          </button>
+              <button
+                type="button"
+                onClick={onMainMenu}
+                className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800"
+              >
+                <Home className="h-4 w-4" />
+                Lobby
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

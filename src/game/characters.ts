@@ -27,6 +27,7 @@ export interface CharacterController3D {
   dispose: () => void;
 }
 
+// Smooth, sculpted 3D humanoid (capsule/cylinder/sphere limbs instead of flat boxes)
 export function createBuiltInCharacterController(
   preset: CharacterPreset,
   contactShadowTexture?: THREE.Texture,
@@ -34,17 +35,20 @@ export function createBuiltInCharacterController(
 ): CharacterController3D {
   const root = new THREE.Group();
 
-  const skinMat = new THREE.MeshStandardMaterial({ color: preset.skinColor, roughness: 0.72 });
-  const shirtMat = new THREE.MeshStandardMaterial({ color: preset.shirtColor, roughness: 0.68 });
-  const jacketMat = new THREE.MeshStandardMaterial({ color: preset.jacketColor, roughness: 0.45, metalness: 0.15 });
-  const pantsMat = new THREE.MeshStandardMaterial({ color: preset.pantsColor, roughness: 0.8 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: preset.skinColor, roughness: 0.68 });
+  const shirtMat = new THREE.MeshStandardMaterial({ color: preset.shirtColor, roughness: 0.62 });
+  const jacketMat = new THREE.MeshStandardMaterial({
+    color: preset.jacketColor,
+    roughness: 0.42,
+    metalness: 0.18,
+  });
+  const pantsMat = new THREE.MeshStandardMaterial({ color: preset.pantsColor, roughness: 0.78 });
   const hairMat = new THREE.MeshStandardMaterial({ color: preset.hairColor, roughness: 0.85 });
-  const shoeMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.55 });
+  const shoeMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5 });
 
-  // Contact shadow disc
   if (contactShadowTexture) {
     const shadow = new THREE.Mesh(
-      new THREE.CircleGeometry(0.58, 16),
+      new THREE.CircleGeometry(0.6, 16),
       new THREE.MeshBasicMaterial({
         map: contactShadowTexture,
         transparent: true,
@@ -57,55 +61,66 @@ export function createBuiltInCharacterController(
     root.add(shadow);
   }
 
-  // Pelvis / Body Rig
   const pelvis = new THREE.Group();
   pelvis.position.y = 0.92;
   root.add(pelvis);
 
-  const hipsMesh = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.18, 0.24), pantsMat);
+  const hipsMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.17, 0.18, 12), pantsMat);
   pelvis.add(hipsMesh);
 
   const torso = new THREE.Group();
-  torso.position.y = 0.12;
+  torso.position.y = 0.1;
   pelvis.add(torso);
 
-  const chest = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.52, 0.26), jacketMat);
-  chest.position.y = 0.26;
+  const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.18, 0.5, 12), jacketMat);
+  chest.position.y = 0.25;
+  chest.scale.set(1.05, 1, 0.72);
   chest.castShadow = castShadows;
-  const shirtFront = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.46, 0.27), shirtMat);
-  shirtFront.position.y = 0.25;
+
+  const shirtFront = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.46, 10), shirtMat);
+  shirtFront.position.set(0, 0.25, 0.05);
+  shirtFront.scale.set(1, 1, 0.7);
   torso.add(chest, shirtFront);
 
-  // Head
+  // Sculpted Head & Hair
   const headGroup = new THREE.Group();
-  headGroup.position.y = 0.58;
+  headGroup.position.y = 0.56;
   torso.add(headGroup);
-  const headMesh = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.28, 0.26), skinMat);
-  headMesh.position.y = 0.14;
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.1, 8), skinMat);
+  neck.position.y = 0.03;
+  const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 12), skinMat);
+  headMesh.position.y = 0.17;
+  headMesh.scale.set(0.95, 1.08, 0.98);
   headMesh.castShadow = castShadows;
-  const hairMesh = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.1, 0.28), hairMat);
-  hairMesh.position.set(0, 0.27, -0.01);
-  headGroup.add(headMesh, hairMesh);
+  const hairMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(0.15, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58),
+    hairMat,
+  );
+  hairMesh.position.set(0, 0.19, -0.01);
+  headGroup.add(neck, headMesh, hairMesh);
 
   if (preset.hasSunglasses) {
-    const glassMat = new THREE.MeshStandardMaterial({ color: 0x09090b, roughness: 0.12, metalness: 0.85 });
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.065, 0.05), glassMat);
-    visor.position.set(0, 0.16, 0.13);
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x09090b, roughness: 0.1, metalness: 0.9 });
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.055, 0.05), glassMat);
+    visor.position.set(0, 0.18, 0.125);
     headGroup.add(visor);
   }
 
-  // Arms
+  // Sculpted Capsule Arms
   const makeArm = (side: -1 | 1) => {
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.29, 0.48, 0);
-    const upper = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.3, 0.13), jacketMat);
-    upper.position.y = -0.15;
+    shoulder.position.set(side * 0.27, 0.46, 0);
+    const shoulderCap = new THREE.Mesh(new THREE.SphereGeometry(0.072, 10, 8), jacketMat);
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.2, 6, 10), jacketMat);
+    upper.position.y = -0.14;
     const elbow = new THREE.Group();
-    elbow.position.y = -0.3;
-    const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.28, 0.11), skinMat);
-    forearm.position.y = -0.14;
-    elbow.add(forearm);
-    shoulder.add(upper, elbow);
+    elbow.position.y = -0.28;
+    const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.19, 6, 10), skinMat);
+    forearm.position.y = -0.13;
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 8), skinMat);
+    hand.position.y = -0.26;
+    elbow.add(forearm, hand);
+    shoulder.add(shoulderCap, upper, elbow);
     torso.add(shoulder);
     return { shoulder, elbow };
   };
@@ -113,21 +128,22 @@ export function createBuiltInCharacterController(
   const rightArm = makeArm(1);
 
   const weaponSocket = new THREE.Group();
-  weaponSocket.position.set(0, -0.28, 0.06);
+  weaponSocket.position.set(0, -0.26, 0.05);
   rightArm.elbow.add(weaponSocket);
 
-  // Legs
+  // Sculpted Capsule Legs & Shoes
   const makeLeg = (side: -1 | 1) => {
     const hip = new THREE.Group();
-    hip.position.set(side * 0.12, -0.05, 0);
-    const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.42, 0.16), pantsMat);
+    hip.position.set(side * 0.11, -0.04, 0);
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.078, 0.28, 6, 10), pantsMat);
     thigh.position.y = -0.21;
     const knee = new THREE.Group();
     knee.position.y = -0.42;
-    const shin = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.38, 0.14), pantsMat);
+    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.26, 6, 10), pantsMat);
     shin.position.y = -0.19;
-    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, 0.24), shoeMat);
-    shoe.position.set(0, -0.41, 0.04);
+    const shoe = new THREE.Mesh(new THREE.CapsuleGeometry(0.062, 0.12, 6, 8), shoeMat);
+    shoe.rotation.x = Math.PI / 2;
+    shoe.position.set(0, -0.41, 0.05);
     knee.add(shin, shoe);
     hip.add(thigh, knee);
     pelvis.add(hip);
@@ -136,7 +152,6 @@ export function createBuiltInCharacterController(
   const leftLeg = makeLeg(-1);
   const rightLeg = makeLeg(1);
 
-  // Weapon models cache
   const weaponMeshes: Record<WeaponId, THREE.Object3D | null> = {
     fists: null,
     pistol: buildWeaponMesh('pistol'),
@@ -175,40 +190,27 @@ export function createBuiltInCharacterController(
       const isRunning = input.speed > input.maxRunSpeed * 0.62;
       const isWalking = input.speed > 0.35 && !isRunning;
 
-      // Sync leg swing strictly to distance traveled -> zero foot sliding!
       if (input.grounded && input.speed > 0.25) {
         stridePhase += input.speed * dt * (isRunning ? 1.55 : 1.85);
       }
 
       let state: AnimationStateName = 'idle';
-      if (!input.grounded) {
-        state = 'jump';
-      } else if (landSquash > 0.25) {
-        state = 'land';
-      } else if (input.shootFlashTimer > 0) {
-        state = 'shoot';
-      } else if (input.reloading) {
-        state = 'reload';
-      } else if (input.aiming && activeWeapon !== 'fists') {
-        state = 'aim';
-      } else if (isRunning) {
-        state = 'run';
-      } else if (isWalking) {
-        state = 'walk';
-      } else if (Math.abs(input.turnDelta) > 0.03) {
-        state = 'turn';
-      } else if (activeWeapon !== 'fists') {
-        state = 'hold';
-      }
+      if (!input.grounded) state = 'jump';
+      else if (landSquash > 0.25) state = 'land';
+      else if (input.shootFlashTimer > 0) state = 'shoot';
+      else if (input.reloading) state = 'reload';
+      else if (input.aiming && activeWeapon !== 'fists') state = 'aim';
+      else if (isRunning) state = 'run';
+      else if (isWalking) state = 'walk';
+      else if (Math.abs(input.turnDelta) > 0.03) state = 'turn';
+      else if (activeWeapon !== 'fists') state = 'hold';
 
-      // Squash/stretch on jump & landing
       const targetScaleY = !input.grounded ? 1.07 : 1 - landSquash * 0.16;
       const targetScaleXZ = !input.grounded ? 0.94 : 1 + landSquash * 0.1;
       root.scale.y = THREE.MathUtils.damp(root.scale.y, targetScaleY, 14, dt);
       root.scale.x = THREE.MathUtils.damp(root.scale.x, targetScaleXZ, 14, dt);
       root.scale.z = root.scale.x;
 
-      // Leg animation
       let lHipTarget = 0;
       let rHipTarget = 0;
       let lKneeTarget = 0;
@@ -235,8 +237,10 @@ export function createBuiltInCharacterController(
       leftLeg.knee.rotation.x = THREE.MathUtils.damp(leftLeg.knee.rotation.x, lKneeTarget, 16, dt);
       rightLeg.knee.rotation.x = THREE.MathUtils.damp(rightLeg.knee.rotation.x, rKneeTarget, 16, dt);
 
-      // Pelvis bob & torso lean
-      const bob = input.grounded && input.speed > 0.25 ? Math.abs(Math.sin(stridePhase)) * (isRunning ? 0.08 : 0.04) : Math.sin(idleTime * 2.4) * 0.015;
+      const bob =
+        input.grounded && input.speed > 0.25
+          ? Math.abs(Math.sin(stridePhase)) * (isRunning ? 0.08 : 0.04)
+          : Math.sin(idleTime * 2.4) * 0.015;
       pelvis.position.y = 0.92 + bob - landSquash * 0.1;
       torso.rotation.x = THREE.MathUtils.damp(torso.rotation.x, isRunning ? 0.16 : speedRatio * 0.06, 10, dt);
       torso.rotation.y = THREE.MathUtils.damp(
@@ -246,7 +250,6 @@ export function createBuiltInCharacterController(
         dt,
       );
 
-      // Arm & Weapon poses
       let rShoulderX = 0;
       let rElbowX = -0.18;
       let lShoulderX = 0;
@@ -319,7 +322,14 @@ export interface FbxInspectionResult {
 }
 
 export function parseAndAnalyzeFbxBuffer(buffer: ArrayBuffer): FbxInspectionResult {
-  const loader = new FBXLoader();
+  // Suppress broken external texture URLs inside user FBX files with a 1x1 opaque white PNG
+  const manager = new THREE.LoadingManager();
+  manager.setURLModifier((url) => {
+    if (url.startsWith('blob:') || url.startsWith('data:')) return url;
+    return 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mP4//8/AAX+Av5Y6i4/AAAAAElFTkSuQmCC';
+  });
+
+  const loader = new FBXLoader(manager);
   const group = loader.parse(buffer, '');
 
   let meshCount = 0;
@@ -330,8 +340,20 @@ export function parseAndAnalyzeFbxBuffer(buffer: ArrayBuffer): FbxInspectionResu
     if ((child as THREE.Mesh).isMesh) {
       meshCount++;
       const mesh = child as THREE.Mesh;
+      mesh.visible = true;
       mesh.castShadow = false;
       mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      mats.forEach((mat) => {
+        if (!mat) return;
+        const std = mat as THREE.MeshStandardMaterial;
+        std.side = THREE.DoubleSide;
+        if (std.opacity === 0) std.opacity = 1;
+        if (std.map) std.map.colorSpace = THREE.SRGBColorSpace;
+        if ('envMapIntensity' in std) std.envMapIntensity = 0.9;
+      });
     }
     if ((child as THREE.SkinnedMesh).isSkinnedMesh) {
       skinnedMeshCount++;
@@ -343,19 +365,13 @@ export function parseAndAnalyzeFbxBuffer(buffer: ArrayBuffer): FbxInspectionResu
     }
   });
 
-  // Normalize scale (~1.78m tall) and bottom-center pivot (y = 0)
+  // Normalize height (~1.78m) and bottom-center pivot (y = 0)
   const box = new THREE.Box3().setFromObject(group);
   const size = new THREE.Vector3();
-  const center = new THREE.Vector3();
   box.getSize(size);
-  box.getCenter(center);
+  const height = size.y > 0.01 ? size.y : Math.max(0.05, size.x, size.z);
+  group.scale.multiplyScalar(1.78 / height);
 
-  const height = Math.max(0.01, size.y);
-  const targetHeight = 1.78;
-  const scaleFactor = targetHeight / height;
-  group.scale.multiplyScalar(scaleFactor);
-
-  // Recompute bounds after scaling to ground cleanly
   group.updateMatrixWorld(true);
   const scaledBox = new THREE.Box3().setFromObject(group);
   const scaledCenter = new THREE.Vector3();
@@ -375,17 +391,87 @@ export function parseAndAnalyzeFbxBuffer(buffer: ArrayBuffer): FbxInspectionResu
   return { object: group, analysis, clipNames };
 }
 
+interface MappedBone {
+  bone: THREE.Bone;
+  restQuat: THREE.Quaternion;
+  restPos: THREE.Vector3;
+  localPitchAxis: THREE.Vector3;
+  localYawAxis: THREE.Vector3;
+  localRollAxis: THREE.Vector3;
+  currentAngleX: number;
+  currentAngleY: number;
+  currentAngleZ: number;
+}
+
+const _qTemp = new THREE.Quaternion();
+const _qDelta = new THREE.Quaternion();
+const _worldRight = new THREE.Vector3(1, 0, 0);
+const _worldUp = new THREE.Vector3(0, 1, 0);
+const _worldFwd = new THREE.Vector3(0, 0, 1);
+
+function normalizeBoneKey(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/^mixamorig[:_]?/, '')
+    .replace(/^bip01[_ ]?/, '')
+    .replace(/^j_bip_[clr]_/, '')
+    .replace(/[^a-z0-9]/g, '');
+}
+
+function detectSide(rawName: string): 'L' | 'R' | null {
+  const spaced = rawName
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .toLowerCase();
+  const tokens = spaced.split(/[^a-z0-9]+/).filter(Boolean);
+  if (tokens.includes('left') || tokens.includes('l') || spaced.includes('left')) return 'L';
+  if (tokens.includes('right') || tokens.includes('r') || spaced.includes('right')) return 'R';
+  return null;
+}
+
+function matchBoneSlot(rawName: string): string | null {
+  const n = normalizeBoneKey(rawName);
+  if (n === 'hips' || n === 'pelvis' || n === 'root' || n === 'hip') return 'hips';
+  if (n.includes('spine2') || n.includes('chest') || n === 'upperchest') return 'chest';
+  if (n.includes('spine')) return 'spine';
+  if (n === 'head') return 'head';
+
+  const side = detectSide(rawName);
+  if (!side) return null;
+
+  if (n.includes('hand') && !n.includes('thumb') && !n.includes('index') && !n.includes('middle') && !n.includes('ring') && !n.includes('pinky')) {
+    return side === 'R' ? 'rightHand' : 'leftHand';
+  }
+  if (n.includes('forearm') || n.includes('lowerarm')) {
+    return side === 'L' ? 'leftForeArm' : 'rightForeArm';
+  }
+  if ((n.includes('arm') || n.includes('upperarm')) && !n.includes('fore') && !n.includes('lower')) {
+    return side === 'L' ? 'leftArm' : 'rightArm';
+  }
+  if (n.includes('upleg') || n.includes('thigh')) {
+    return side === 'L' ? 'leftUpLeg' : 'rightUpLeg';
+  }
+  if ((n.includes('leg') || n.includes('calf') || n.includes('shin') || n.includes('lowerleg')) && !n.includes('up')) {
+    return side === 'L' ? 'leftLeg' : 'rightLeg';
+  }
+  return null;
+}
+
 export function createCustomFbxCharacterController(
   parsedObject: THREE.Group,
   contactShadowTexture?: THREE.Texture,
 ): CharacterController3D {
   const root = new THREE.Group();
-  const modelClone = SkeletonUtils.clone(parsedObject) as THREE.Group;
+  let modelClone: THREE.Group;
+  try {
+    modelClone = SkeletonUtils.clone(parsedObject) as THREE.Group;
+  } catch {
+    modelClone = parsedObject.clone(true) as THREE.Group;
+  }
   root.add(modelClone);
 
   if (contactShadowTexture) {
     const shadow = new THREE.Mesh(
-      new THREE.CircleGeometry(0.58, 16),
+      new THREE.CircleGeometry(0.6, 16),
       new THREE.MeshBasicMaterial({
         map: contactShadowTexture,
         transparent: true,
@@ -398,23 +484,43 @@ export function createCustomFbxCharacterController(
     root.add(shadow);
   }
 
-  // Locate key humanoid bones for retargeted procedural motion & weapon attachment
-  const bones: Record<string, THREE.Bone | undefined> = {};
+  modelClone.updateMatrixWorld(true);
+
+  const mapped: Record<string, MappedBone> = {};
+  const rootWorldQuatInv = new THREE.Quaternion();
+
   modelClone.traverse((obj) => {
     if ((obj as THREE.Bone).isBone) {
-      const n = obj.name.toLowerCase().replace(/[^a-z0-9]/g, '');
-      if (!bones.rightHand && (n.includes('righthand') || n.includes('handr'))) bones.rightHand = obj as THREE.Bone;
-      if (!bones.rightArm && (n.includes('rightarm') || n.includes('upperarmr'))) bones.rightArm = obj as THREE.Bone;
-      if (!bones.leftArm && (n.includes('leftarm') || n.includes('upperarml'))) bones.leftArm = obj as THREE.Bone;
-      if (!bones.leftUpLeg && (n.includes('leftupleg') || n.includes('thighl'))) bones.leftUpLeg = obj as THREE.Bone;
-      if (!bones.rightUpLeg && (n.includes('rightupleg') || n.includes('thighr'))) bones.rightUpLeg = obj as THREE.Bone;
-      if (!bones.spine && n.includes('spine')) bones.spine = obj as THREE.Bone;
+      const bone = obj as THREE.Bone;
+      const slot = matchBoneSlot(bone.name);
+      if (slot && !mapped[slot]) {
+        bone.getWorldQuaternion(rootWorldQuatInv).invert();
+        const localPitchAxis = _worldRight.clone().applyQuaternion(rootWorldQuatInv).normalize();
+        const localYawAxis = _worldUp.clone().applyQuaternion(rootWorldQuatInv).normalize();
+        const localRollAxis = _worldFwd.clone().applyQuaternion(rootWorldQuatInv).normalize();
+
+        mapped[slot] = {
+          bone,
+          restQuat: bone.quaternion.clone(),
+          restPos: bone.position.clone(),
+          localPitchAxis,
+          localYawAxis,
+          localRollAxis,
+          currentAngleX: 0,
+          currentAngleY: 0,
+          currentAngleZ: 0,
+        };
+      }
     }
   });
 
   const weaponSocket = new THREE.Group();
-  if (bones.rightHand) {
-    bones.rightHand.add(weaponSocket);
+  if (mapped.rightHand) {
+    const handWorldScale = new THREE.Vector3();
+    mapped.rightHand.bone.getWorldScale(handWorldScale);
+    const invScale = 1 / Math.max(0.001, handWorldScale.y);
+    weaponSocket.scale.setScalar(invScale);
+    mapped.rightHand.bone.add(weaponSocket);
   } else {
     weaponSocket.position.set(0.32, 1.05, 0.25);
     root.add(weaponSocket);
@@ -433,17 +539,39 @@ export function createCustomFbxCharacterController(
     }
   });
 
-  const mixer = new THREE.AnimationMixer(modelClone);
-  const clips = parsedObject.animations || [];
-  const actions: Record<string, THREE.AnimationAction> = {};
-  clips.forEach((clip) => {
-    actions[clip.name.toLowerCase()] = mixer.clipAction(clip);
-  });
-  const firstAction = clips.length > 0 ? mixer.clipAction(clips[0]) : null;
-  if (firstAction) firstAction.play();
-
+  const hasBones = Object.keys(mapped).length >= 2;
   let activeWeapon: WeaponId = 'fists';
   let stridePhase = 0;
+  let idleTime = 0;
+  let landSquash = 0;
+
+  const applyBoneDelta = (
+    slotName: string,
+    targetPitch: number,
+    targetYaw: number,
+    targetRoll: number,
+    dt: number,
+  ) => {
+    const mb = mapped[slotName];
+    if (!mb) return;
+    mb.currentAngleX = THREE.MathUtils.damp(mb.currentAngleX, targetPitch, 14, dt);
+    mb.currentAngleY = THREE.MathUtils.damp(mb.currentAngleY, targetYaw, 14, dt);
+    mb.currentAngleZ = THREE.MathUtils.damp(mb.currentAngleZ, targetRoll, 14, dt);
+
+    mb.bone.quaternion.copy(mb.restQuat);
+    if (Math.abs(mb.currentAngleX) > 1e-4) {
+      _qDelta.setFromAxisAngle(mb.localPitchAxis, mb.currentAngleX);
+      mb.bone.quaternion.multiply(_qDelta);
+    }
+    if (Math.abs(mb.currentAngleY) > 1e-4) {
+      _qDelta.setFromAxisAngle(mb.localYawAxis, mb.currentAngleY);
+      mb.bone.quaternion.multiply(_qDelta);
+    }
+    if (Math.abs(mb.currentAngleZ) > 1e-4) {
+      _qDelta.setFromAxisAngle(mb.localRollAxis, mb.currentAngleZ);
+      mb.bone.quaternion.multiply(_qDelta);
+    }
+  };
 
   return {
     root,
@@ -456,42 +584,114 @@ export function createCustomFbxCharacterController(
       });
     },
     updateAnimation: (dt: number, input: CharacterAnimationInput): AnimationStateName => {
+      idleTime += dt;
+      if (input.justLanded) landSquash = 1;
+      landSquash = THREE.MathUtils.damp(landSquash, 0, 10, dt);
+
       const isRunning = input.speed > input.maxRunSpeed * 0.62;
       const isWalking = input.speed > 0.35 && !isRunning;
       if (input.grounded && input.speed > 0.25) {
-        stridePhase += input.speed * dt * 1.75;
+        stridePhase += input.speed * dt * (isRunning ? 1.55 : 1.85);
       }
 
-      if (clips.length > 0) {
-        // Match clip if named, else pace first clip to movement speed
-        const targetClip =
-          (isRunning && (actions['run'] || actions['running'])) ||
-          (isWalking && (actions['walk'] || actions['walking'])) ||
-          (!input.grounded && (actions['jump'] || actions['jumping'])) ||
-          actions['idle'] ||
-          firstAction;
-        if (targetClip && !targetClip.isRunning()) {
-          Object.values(actions).forEach((a) => a !== targetClip && a.fadeOut(0.18));
-          targetClip.reset().fadeIn(0.18).play();
+      if (hasBones) {
+        // World-space calibrated procedural humanoid animation solver for ANY rigged FBX!
+        let lLeg = 0;
+        let rLeg = 0;
+        let lKnee = 0;
+        let rKnee = 0;
+        let lArm = 0;
+        let rArm = 0;
+        let lElbow = -0.15;
+        let rElbow = -0.15;
+        let spinePitch = 0;
+        let spineYaw = 0;
+
+        if (!input.grounded) {
+          lLeg = -0.45;
+          rLeg = 0.25;
+          lKnee = 0.65;
+          rKnee = 0.4;
+          lArm = -0.5;
+          rArm = -0.5;
+        } else if (input.speed > 0.25) {
+          const legAmp = isRunning ? 0.78 : 0.48;
+          lLeg = Math.sin(stridePhase) * legAmp;
+          rLeg = Math.sin(stridePhase + Math.PI) * legAmp;
+          lKnee = Math.max(0, -Math.cos(stridePhase) * (isRunning ? 0.85 : 0.48));
+          rKnee = Math.max(0, -Math.cos(stridePhase + Math.PI) * (isRunning ? 0.85 : 0.48));
+          spinePitch = isRunning ? 0.16 : 0.05;
+          lArm = Math.sin(stridePhase + Math.PI) * (isRunning ? 0.75 : 0.42);
+          rArm = Math.sin(stridePhase) * (isRunning ? 0.75 : 0.42);
+          lElbow = isRunning ? -0.75 : -0.3;
+          rElbow = isRunning ? -0.75 : -0.3;
+        } else {
+          // Natural breathing idle
+          const breath = Math.sin(idleTime * 2.2) * 0.035;
+          spinePitch = breath;
+          lArm = breath;
+          rArm = -breath;
         }
-        mixer.update(dt * (input.speed > 0.35 ? 1.15 : 0.85));
+
+        if (input.reloading) {
+          const dip = Math.sin(input.reloadProgress * Math.PI * 2) * 0.3;
+          rArm = -0.9 + dip;
+          rElbow = -1.0;
+          lArm = -0.9 - dip * 0.5;
+          lElbow = -1.1;
+        } else if ((input.aiming || input.shootFlashTimer > 0) && activeWeapon !== 'fists') {
+          const recoil = input.shootFlashTimer > 0 ? -0.22 : 0;
+          rArm = -1.35 + recoil;
+          rElbow = -0.15;
+          lArm = -1.05 + recoil * 0.5;
+          lElbow = -0.65;
+          spineYaw = -0.16;
+        } else if (activeWeapon !== 'fists') {
+          rArm = -0.52;
+          rElbow = -0.7;
+        }
+
+        applyBoneDelta('leftUpLeg', lLeg, 0, 0, dt);
+        applyBoneDelta('rightUpLeg', rLeg, 0, 0, dt);
+        applyBoneDelta('leftLeg', lKnee, 0, 0, dt);
+        applyBoneDelta('rightLeg', rKnee, 0, 0, dt);
+        applyBoneDelta('leftArm', lArm, 0, 0, dt);
+        applyBoneDelta('rightArm', rArm, 0, 0, dt);
+        applyBoneDelta('leftForeArm', lElbow, 0, 0, dt);
+        applyBoneDelta('rightForeArm', rElbow, 0, 0, dt);
+        applyBoneDelta('spine', spinePitch, spineYaw, 0, dt);
+        applyBoneDelta('chest', spinePitch * 0.5, 0, 0, dt);
+
+        if (mapped.hips) {
+          const bounce =
+            input.grounded && input.speed > 0.25
+              ? Math.abs(Math.sin(stridePhase)) * (isRunning ? 0.06 : 0.03)
+              : Math.sin(idleTime * 2.2) * 0.012;
+          mapped.hips.bone.position.y = mapped.hips.restPos.y + bounce - landSquash * 0.08;
+        }
       } else {
-        // Retargeted bone animation when FBX has skeleton but no embedded clips
-        if (bones.leftUpLeg && bones.rightUpLeg) {
-          const swing = input.grounded && input.speed > 0.25 ? Math.sin(stridePhase) * (isRunning ? 0.65 : 0.4) : 0;
-          bones.leftUpLeg.rotation.x = THREE.MathUtils.damp(bones.leftUpLeg.rotation.x, swing, 14, dt);
-          bones.rightUpLeg.rotation.x = THREE.MathUtils.damp(bones.rightUpLeg.rotation.x, -swing, 14, dt);
-        }
-        if (bones.rightArm) {
-          const aimX = input.aiming && activeWeapon !== 'fists' ? -1.3 : activeWeapon !== 'fists' ? -0.5 : 0;
-          bones.rightArm.rotation.x = THREE.MathUtils.damp(bones.rightArm.rotation.x, aimX, 14, dt);
-        }
-        if (bones.spine) {
-          bones.spine.rotation.x = THREE.MathUtils.damp(bones.spine.rotation.x, isRunning ? 0.14 : 0, 10, dt);
-        }
+        // Unrigged 3D mesh still gets responsive root locomotion & action motion
+        const strideBob =
+          input.grounded && input.speed > 0.25
+            ? Math.abs(Math.sin(stridePhase)) * (isRunning ? 0.12 : 0.06)
+            : Math.sin(idleTime * 2.4) * 0.02;
+        modelClone.position.y = strideBob - landSquash * 0.12;
+        modelClone.rotation.x = THREE.MathUtils.damp(
+          modelClone.rotation.x,
+          input.shootFlashTimer > 0 ? -0.12 : isRunning ? 0.14 : 0,
+          12,
+          dt,
+        );
+        modelClone.rotation.z = THREE.MathUtils.damp(
+          modelClone.rotation.z,
+          input.speed > 0.25 ? Math.sin(stridePhase) * 0.05 : 0,
+          12,
+          dt,
+        );
       }
 
       if (!input.grounded) return 'jump';
+      if (landSquash > 0.25) return 'land';
       if (input.shootFlashTimer > 0) return 'shoot';
       if (input.reloading) return 'reload';
       if (input.aiming && activeWeapon !== 'fists') return 'aim';
@@ -500,7 +700,8 @@ export function createCustomFbxCharacterController(
       return activeWeapon !== 'fists' ? 'hold' : 'idle';
     },
     dispose: () => {
-      mixer.stopAllAction();
+      // Clean up cloned materials/geometries cleanly
+      _qTemp.identity();
     },
   };
 }

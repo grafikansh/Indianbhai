@@ -7,12 +7,23 @@ export type GameMode =
   | 'mission_battle'
   | 'practice';
 
+export type MissionId =
+  | 'marine_gold'
+  | 'chai_delivery'
+  | 'street_cleanup'
+  | 'coastal_heist'
+  | 'survival_waves'
+  | 'team_turf'
+  | 'range_drill';
+
 export type WeaponId = 'fists' | 'pistol' | 'rifle' | 'shotgun';
 
 export interface WeaponSpec {
   id: WeaponId;
   name: string;
   role: string;
+  price: number;
+  ammoPrice: number;
   magSize: number;
   maxReserve: number;
   fireCooldown: number;
@@ -48,12 +59,12 @@ export interface WorldZone {
   x: number;
   z: number;
   radius: number;
-  kind: 'landmark' | 'shop' | 'safehouse' | 'park' | 'extraction';
+  kind: 'landmark' | 'shop' | 'safehouse' | 'park' | 'extraction' | 'docks';
 }
 
 export interface WeaponPickupData {
   id: string;
-  weaponId: Exclude<WeaponId, 'fists'>;
+  weaponId: Exclude<WeaponId, 'fists'> | 'cash' | 'medkit';
   x: number;
   y: number;
   z: number;
@@ -71,9 +82,19 @@ export interface MissionStep {
   requiredCount: number;
   currentCount: number;
   completed: boolean;
+  rewardCash: number;
+}
+
+export interface MissionDefinition {
+  id: MissionId;
+  title: string;
+  mode: GameMode;
+  rewardCash: number;
+  summary: string;
 }
 
 export interface MissionState {
+  missionId: MissionId;
   mode: GameMode;
   objectiveTitle: string;
   objectiveDetail: string;
@@ -83,6 +104,7 @@ export interface MissionState {
   allyScore: number;
   enemyScore: number;
   targetScore: number;
+  rewardCash: number;
   completed: boolean;
   failed: boolean;
 }
@@ -132,14 +154,14 @@ export type GraphicsQuality = 'low' | 'balanced' | 'high';
 
 export interface ControlCustomization {
   joystickSide: 'left' | 'right';
-  buttonScale: number; // 0.85 to 1.25
+  buttonScale: number;
   autoAimAssist: boolean;
 }
 
 export interface GameSettings {
-  cameraSensitivity: number; // 0.4 to 2.0
+  cameraSensitivity: number;
   graphicsQuality: GraphicsQuality;
-  soundVolume: number; // 0 to 1
+  soundVolume: number;
   musicEnabled: boolean;
   controls: ControlCustomization;
 }
@@ -147,16 +169,18 @@ export interface GameSettings {
 export interface MinimapBlip {
   x: number;
   z: number;
-  kind: 'enemy' | 'ally' | 'police' | 'pickup' | 'vehicle' | 'objective';
+  kind: 'enemy' | 'ally' | 'police' | 'pickup' | 'cash' | 'vehicle' | 'objective';
 }
 
 export interface HudSnapshot {
   health: number;
   maxHealth: number;
+  money: number;
   score: number;
   eliminations: number;
   elapsedSeconds: number;
   mode: GameMode;
+  missionId: MissionId;
   equippedWeapon: WeaponId;
   inventory: WeaponInventorySlot[];
   reloading: boolean;
@@ -166,7 +190,7 @@ export interface HudSnapshot {
   inVehicle: boolean;
   vehicleName: string;
   vehicleSpeedKmh: number;
-  nearbyPickup: { id: string; weaponId: Exclude<WeaponId, 'fists'>; name: string } | null;
+  nearbyPickup: { id: string; weaponId: WeaponPickupData['weaponId']; name: string } | null;
   nearbyVehicle: { id: string; name: string } | null;
   nearbyInteractable: { id: string; label: string } | null;
   objectiveTitle: string;

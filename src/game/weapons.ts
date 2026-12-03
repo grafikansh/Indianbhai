@@ -2,8 +2,28 @@ import * as THREE from 'three';
 import { WEAPON_SPECS } from './rules';
 import { WeaponId, WeaponPickupData } from './types';
 
-export function buildWeaponMesh(weaponId: Exclude<WeaponId, 'fists'>): THREE.Group {
+export function buildWeaponMesh(weaponId: Exclude<WeaponId, 'fists'> | 'cash' | 'medkit'): THREE.Group {
   const group = new THREE.Group();
+
+  if (weaponId === 'cash') {
+    const stackMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.45, metalness: 0.15 });
+    const bandMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.3, metalness: 0.5 });
+    const bill = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.24), stackMat);
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.15, 0.25), bandMat);
+    group.add(bill, band);
+    return group;
+  }
+
+  if (weaponId === 'medkit') {
+    const boxMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 });
+    const crossMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.26, 0.26), boxMat);
+    const hBar = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 0.28), crossMat);
+    const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.18, 0.28), crossMat);
+    group.add(body, hBar, vBar);
+    return group;
+  }
+
   const darkMetal = new THREE.MeshStandardMaterial({
     color: 0x1e293b,
     roughness: 0.35,
@@ -45,7 +65,6 @@ export function buildWeaponMesh(weaponId: Exclude<WeaponId, 'fists'>): THREE.Gro
     sight.position.set(0, 0.13, 0.1);
     group.add(body, barrel, stock, mag, sight);
   } else {
-    // Shotgun
     const body = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.09, 0.44), darkMetal);
     body.position.set(0, 0.06, 0.12);
     const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.48, 10), darkMetal);
@@ -73,13 +92,22 @@ export function createWeaponPickups(
   scene: THREE.Scene,
   contactShadowTexture: THREE.Texture,
 ): PickupObject3D[] {
-  const spots: Array<{ id: string; weaponId: Exclude<WeaponId, 'fists'>; x: number; z: number }> = [
+  const spots: Array<{ id: string; weaponId: WeaponPickupData['weaponId']; x: number; z: number }> = [
     { id: 'pk_pistol_spawn', weaponId: 'pistol', x: 14, z: -10 },
     { id: 'pk_rifle_plaza', weaponId: 'rifle', x: 24, z: 22 },
     { id: 'pk_shotgun_shop', weaponId: 'shotgun', x: -24, z: -20 },
     { id: 'pk_pistol_safehouse', weaponId: 'pistol', x: -36, z: 34 },
-    { id: 'pk_rifle_coast', weaponId: 'rifle', x: 48, z: -36 },
-    { id: 'pk_shotgun_east', weaponId: 'shotgun', x: -46, z: -48 },
+    { id: 'pk_rifle_north', weaponId: 'rifle', x: 6, z: -92 },
+    { id: 'pk_shotgun_pier', weaponId: 'shotgun', x: 112, z: -6 },
+    // Dollar Cash & Medkit Drops across the expanded city
+    { id: 'pk_cash_1', weaponId: 'cash', x: -12, z: -42 },
+    { id: 'pk_cash_2', weaponId: 'cash', x: 48, z: -48 },
+    { id: 'pk_cash_3', weaponId: 'cash', x: -54, z: 48 },
+    { id: 'pk_cash_4', weaponId: 'cash', x: 96, z: 44 },
+    { id: 'pk_cash_5', weaponId: 'cash', x: 118, z: 6 },
+    { id: 'pk_med_1', weaponId: 'medkit', x: 18, z: -38 },
+    { id: 'pk_med_2', weaponId: 'medkit', x: -48, z: -48 },
+    { id: 'pk_med_3', weaponId: 'medkit', x: 52, z: 54 },
   ];
 
   const shadowMat = new THREE.MeshBasicMaterial({
@@ -107,11 +135,16 @@ export function createWeaponPickups(
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = 0.02;
 
-    const ringColor = new THREE.Color(WEAPON_SPECS[spot.weaponId].color);
+    const ringHex =
+      spot.weaponId === 'cash'
+        ? '#22c55e'
+        : spot.weaponId === 'medkit'
+          ? '#ef4444'
+          : WEAPON_SPECS[spot.weaponId].color;
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(0.55, 0.72, 24),
       new THREE.MeshBasicMaterial({
-        color: ringColor,
+        color: new THREE.Color(ringHex),
         side: THREE.DoubleSide,
         transparent: true,
         opacity: 0.75,
@@ -121,7 +154,7 @@ export function createWeaponPickups(
     ring.position.y = 0.04;
 
     const model = buildWeaponMesh(spot.weaponId);
-    model.scale.setScalar(1.85);
+    model.scale.setScalar(spot.weaponId === 'cash' || spot.weaponId === 'medkit' ? 1.55 : 1.85);
     model.position.y = 0.85;
 
     group.add(shadow, ring, model);

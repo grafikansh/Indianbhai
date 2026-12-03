@@ -1,9 +1,11 @@
 import { BUILTIN_CHARACTERS, DEFAULT_SETTINGS } from './rules';
-import { CharacterPreset, GameSettings } from './types';
+import { CharacterPreset, GameSettings, WeaponId } from './types';
 
 const SETTINGS_KEY = 'indianbhai_settings_v1';
 const CUSTOM_CHARS_KEY = 'indianbhai_custom_chars_v1';
 const ACTIVE_CHAR_KEY = 'indianbhai_active_char_v1';
+const MONEY_KEY = 'indianbhai_money_v1';
+const OWNED_WEAPONS_KEY = 'indianbhai_owned_weapons_v1';
 
 const DB_NAME = 'indianbhai_fbx_store';
 const STORE_NAME = 'fbx_files';
@@ -32,9 +34,7 @@ export async function saveFbxBuffer(key: string, buffer: ArrayBuffer): Promise<v
       tx.onerror = () => reject(tx.error);
     });
     db.close();
-  } catch {
-    // Fallback gracefully if IndexedDB is blocked in private mode
-  }
+  } catch {}
 }
 
 export async function loadFbxBuffer(key: string): Promise<ArrayBuffer | null> {
@@ -118,5 +118,39 @@ export function loadActiveCharacterId(): string {
 export function saveActiveCharacterId(id: string): void {
   try {
     localStorage.setItem(ACTIVE_CHAR_KEY, id);
+  } catch {}
+}
+
+export function loadMoney(): number {
+  try {
+    const raw = localStorage.getItem(MONEY_KEY);
+    if (!raw) return 300;
+    const val = parseInt(raw, 10);
+    return Number.isFinite(val) && val >= 0 ? val : 300;
+  } catch {
+    return 300;
+  }
+}
+
+export function saveMoney(amount: number): void {
+  try {
+    localStorage.setItem(MONEY_KEY, String(Math.max(0, Math.round(amount))));
+  } catch {}
+}
+
+export function loadOwnedWeapons(): WeaponId[] {
+  try {
+    const raw = localStorage.getItem(OWNED_WEAPONS_KEY);
+    if (!raw) return ['fists'];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : ['fists'];
+  } catch {
+    return ['fists'];
+  }
+}
+
+export function saveOwnedWeapons(list: WeaponId[]): void {
+  try {
+    localStorage.setItem(OWNED_WEAPONS_KEY, JSON.stringify(list));
   } catch {}
 }

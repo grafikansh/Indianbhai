@@ -12,6 +12,7 @@ import { NpcEntity, NpcManager } from './npcs';
 import {
   addWantedHeat,
   BUILTIN_CHARACTERS,
+  buyWeaponFromShop,
   canFireWeapon,
   canReloadWeapon,
   clampToWorldBounds,
@@ -21,12 +22,19 @@ import {
   createInitialInventory,
   createInitialMissionState,
   finishReloadWeapon,
+  MEDKIT_PRICE,
   resolveCircleRectCollision,
   updateWantedTracker,
   WantedTracker,
   WEAPON_SPECS,
 } from './rules';
-import { loadFbxBuffer } from './storage';
+import {
+  loadFbxBuffer,
+  loadMoney,
+  loadOwnedWeapons,
+  saveMoney,
+  saveOwnedWeapons,
+} from './storage';
 import { createProceduralTextures, ProceduralTextureSet } from './textures';
 import {
   AnimationStateName,
@@ -36,9 +44,11 @@ import {
   GameState,
   HudSnapshot,
   MinimapBlip,
+  MissionId,
   MissionState,
   WeaponId,
   WeaponInventorySlot,
+  WeaponPickupData,
 } from './types';
 import { VehicleEntity, VehicleManager } from './vehicles';
 import { createWeaponPickups, PickupObject3D, PooledParticleSystem } from './weapons';
@@ -52,6 +62,7 @@ const _raycaster = new THREE.Raycaster();
 export interface EngineCallbacks {
   onHudUpdate: (snapshot: HudSnapshot) => void;
   onStateChange: (state: GameState) => void;
+  onEconomyChange?: (money: number, ownedWeapons: WeaponId[]) => void;
   onReady: () => void;
 }
 
@@ -78,10 +89,11 @@ export class IndianBhaiEngine {
   // Game state
   private gameState: GameState = 'loading';
   private mode: GameMode = 'free_roam';
+  private missionId: MissionId = 'marine_gold';
   private settings: GameSettings;
   private activeCharacter: CharacterPreset = BUILTIN_CHARACTERS[0];
 
-  // Player physics & combat state
+  // Player physics, economy & combat state
   private playerX = 0;
   private playerY = 0;
   private playerZ = 14;
@@ -93,11 +105,13 @@ export class IndianBhaiEngine {
   private playerSpeed = 0;
   private health = 100;
   private maxHealth = 100;
+  private money = loadMoney();
+  private ownedWeapons: WeaponId[] = loadOwnedWeapons();
   private score = 0;
   private eliminations = 0;
   private elapsedSeconds = 0;
 
-  private inventory: WeaponInventorySlot[] = createInitialInventory('free_roam');
+  private inventory: WeaponInventorySlot[] = createInitialInventory('free_roam', this.ownedWeapons);
   private equippedWeapon: WeaponId = 'fists';
   private fireTimer = 0;
   private reloading = false;
@@ -321,9 +335,66 @@ export class IndianBhaiEngine {
     this.playerGroup.add(this.playerController.root);
   }
 
-  public startNewGame(mode: GameMode) {
+  public getEconomy(): { money: number; ownedWeapons: WeaponId[] } {
+    return { money: this.money, ownedWeapons: [...this.ownedWeapons] };
+  }
+
+  private addMoney(delta: number) {
+    if (delta === 0) return;
+    this.money = Math.max(0, Math.round(this.money + delta));
+    saveMoney(this.money);
+    this.callbacks.onEconomyChange?.(this.money, [...this.ownedWeapons]);
+  }
+
+  public buyWeapon(weaponId: Exclude<WeaponId, 'fists'>): { success: boolean; message: string } {
+    const res = buyWeaponFromShop(this.money, this.ownedWeapons, weaponId);
+    if (!res.success) {
+      this.showToast(res.message);
+      return { success: false, message: res.message };
+    }
+    this.money = res.money;
+    this.ownedWeapons = res.ownedWeapons;
+    saveMoney(this.money);
+    saveOwnedWeapons(this.ownedWeapons);
+
+    const spec = WEAPON_SPECS[weaponId];
+    this.inventory = this.inventory.map((slot) => {
+      if (slot.id !== weaponId) return slot;
+      if (!slot.owned) {
+        return { ...slot, owned: true, mag: spec.magSize, reserve: spec.magSize * 3 };
+      }
+      return { ...slot, reserve: Math.min(spec.maxReserve, slot.reserve + spec.magSize * 2) };
+    });
+
+    if (this.gameState === 'playing') {
+      this.equipWeapon(weaponId);
+    }
+    this.audio.playPickup();
+    this.showToast(res.message);
+    this.callbacks.onEconomyChange?.(this.money, [...this.ownedWeapons]);
+    this.emitHud();
+    return { success: true, message: res.message };
+  }
+
+  public buyMedkit(): { success: boolean; message: string } {
+    if (this.money < MEDKIT_PRICE) {
+      const msg = `Need $${MEDKIT_PRICE}`;
+      this.showToast(msg);
+      return { success: false, message: msg };
+    }
+    this.addMoney(-MEDKIT_PRICE);
+    this.health = Math.min(this.maxHealth, this.health + 45);
+    this.audio.playPickup();
+    this.showToast('+45 HP');
+    this.emitHud();
+    return { success: true, message: '+45 HP' };
+  }
+
+  public startNewGame(mode: GameMode, missionId?: MissionId) {
     this.audio.unlock();
     this.mode = mode;
+    this.mission = createInitialMissionState(mode, missionId);
+    this.missionId = this.mission.missionId;
     this.health = 100;
     this.maxHealth = 100;
     this.score = 0;
@@ -353,12 +424,20 @@ export class IndianBhaiEngine {
     this.playerGrounded = true;
     this.playerSpeed = 0;
 
-    this.inventory = createInitialInventory(mode);
+    this.inventory = createInitialInventory(mode, this.ownedWeapons);
+    const preferredOrder: WeaponId[] = ['rifle', 'shotgun', 'pistol', 'fists'];
+    const bestOwned = preferredOrder.find((id) => this.inventory.find((s) => s.id === id)?.owned) || 'fists';
     const defaultWep: WeaponId =
-      mode === 'team_battle' ? 'rifle' : mode === 'survival' || mode === 'practice' ? 'pistol' : 'fists';
+      mode === 'team_battle'
+        ? 'rifle'
+        : mode === 'survival' || mode === 'practice'
+          ? bestOwned === 'fists'
+            ? 'pistol'
+            : bestOwned
+          : bestOwned;
     this.equipWeapon(defaultWep);
 
-    // Reset pickups, vehicles, NPCs, mission
+    // Reset pickups, vehicles, NPCs
     this.pickups.forEach((p) => {
       p.data.collected = false;
       p.data.respawnTimer = 0;
@@ -366,13 +445,15 @@ export class IndianBhaiEngine {
     });
     this.vehicles.spawnInitialVehicles();
     this.npcs.spawnCityCrowd(mode, this.city.benchSeats);
-    this.mission = createInitialMissionState(mode);
 
     if (mode === 'survival') {
       this.npcs.spawnHostileWave(computeSurvivalWaveEnemyCount(1), this.playerX, this.playerZ);
+    } else if (this.missionId === 'street_cleanup') {
+      this.npcs.spawnHostileWave(6, 0, -96);
     }
 
-    this.showToast(`Mode Started: ${mode.replace('_', ' ').toUpperCase()}`);
+    this.toastMessage = null;
+    this.toastTimer = 0;
     this.setGameState('playing');
     this.emitHud();
   }
@@ -464,7 +545,7 @@ export class IndianBhaiEngine {
       return;
     }
 
-    // 2. Nearby Weapon Pickup
+    // 2. Nearby Weapon / Cash / Medkit Pickup
     const pickup = this.findNearestPickup();
     if (pickup) {
       const res = collectWeaponPickup(this.inventory, pickup.data);
@@ -473,10 +554,20 @@ export class IndianBhaiEngine {
         pickup.data.collected = true;
         pickup.data.respawnTimer = 25;
         pickup.group.visible = false;
-        this.equipWeapon(res.grantedWeapon);
+        if (res.cashBonus > 0) this.addMoney(res.cashBonus);
+        if (res.healAmount > 0) {
+          this.health = Math.min(this.maxHealth, this.health + res.healAmount);
+        }
+        if (res.grantedWeapon) {
+          this.equipWeapon(res.grantedWeapon);
+          this.showToast(`${WEAPON_SPECS[res.grantedWeapon].name} +$${res.cashBonus}`);
+        } else if (res.healAmount > 0) {
+          this.showToast(`+${res.healAmount} HP`);
+        } else {
+          this.showToast(`+$${res.cashBonus}`);
+        }
         this.audio.playPickup();
         this.particles.burst(pickup.data.x, 0.8, pickup.data.z, 12, 0xfbbf24, 4.5);
-        this.showToast(`Collected ${WEAPON_SPECS[res.grantedWeapon].name}`);
         this.advanceMissionTrigger('collect', pickup.data.x, pickup.data.z);
         this.emitHud();
         return;
@@ -495,12 +586,14 @@ export class IndianBhaiEngine {
     if (interactable) {
       this.audio.playPickup();
       if (interactable.id === 'briefcase') {
-        this.showToast('Syndicate Briefcase Secured!');
-        this.advanceMissionTrigger('collect', 28, 24);
-        this.npcs.spawnHostileWave(5, 28, 24);
+        const bx = this.missionId === 'coastal_heist' ? 118 : 28;
+        const bz = this.missionId === 'coastal_heist' ? 0 : 24;
+        this.showToast('+$150');
+        this.advanceMissionTrigger('collect', bx, bz);
+        this.npcs.spawnHostileWave(5, bx, bz);
       } else if (interactable.id === 'shopkeeper') {
         this.health = this.maxHealth;
-        this.showToast('Chai & Supplies Restored! (+100 HP)');
+        this.showToast('+HP');
         this.advanceMissionTrigger('interact', -24, -20);
       }
       this.emitHud();
@@ -514,7 +607,6 @@ export class IndianBhaiEngine {
     this.playerGroup.visible = false;
     this.reloading = false;
     this.audio.playUiClick();
-    this.showToast(`Driving ${veh.displayName}`);
     this.emitHud();
   }
 
@@ -574,13 +666,15 @@ export class IndianBhaiEngine {
 
   private findNearestInteractable(): { id: string; label: string } | null {
     const shopDist = Math.hypot(this.playerX - -24, this.playerZ - -21.5);
-    if (shopDist < 3.8) {
-      return { id: 'shopkeeper', label: 'Talk / Restock at Chai Bazaar' };
+    if (shopDist < 4.2) {
+      return { id: 'shopkeeper', label: 'Chai Bazaar' };
     }
     if (this.mode === 'mission_battle') {
       const step = this.mission.steps[this.mission.activeStepIndex];
-      if (step && step.id === 'mb_2' && Math.hypot(this.playerX - 28, this.playerZ - 24) < 3.6) {
-        return { id: 'briefcase', label: 'Collect Syndicate Briefcase' };
+      if (step && (step.id === 'mb_2' || step.id === 'ch_1')) {
+        if (Math.hypot(this.playerX - step.targetX, this.playerZ - step.targetZ) < 4.0) {
+          return { id: 'briefcase', label: 'Case' };
+        }
       }
     }
     return null;
@@ -593,36 +687,39 @@ export class IndianBhaiEngine {
 
     if (step.kind !== kind) return;
     if (kind === 'enter' || kind === 'extract') {
-      if (Math.hypot(x - step.targetX, z - step.targetZ) > 6.5) return;
+      if (Math.hypot(x - step.targetX, z - step.targetZ) > 7.5) return;
     }
 
     step.currentCount++;
     if (step.currentCount >= step.requiredCount) {
       step.completed = true;
+      if (step.rewardCash > 0) {
+        this.addMoney(step.rewardCash);
+        this.showToast(`+$${step.rewardCash}`);
+      }
       if (this.mission.activeStepIndex + 1 < this.mission.steps.length) {
         this.mission.activeStepIndex++;
         const nextStep = this.mission.steps[this.mission.activeStepIndex];
         this.mission.objectiveDetail = nextStep.title;
-        this.showToast(`Objective Updated: ${nextStep.title}`);
       } else if (this.mode === 'survival') {
         this.mission.wave++;
         step.currentCount = 0;
         step.completed = false;
         const count = computeSurvivalWaveEnemyCount(this.mission.wave);
         step.requiredCount = count;
-        this.mission.objectiveTitle = `Survival · Wave ${this.mission.wave}`;
-        this.mission.objectiveDetail = `Defeat ${count} hostile enforcers!`;
+        this.mission.objectiveTitle = `Wave ${this.mission.wave}`;
+        this.mission.objectiveDetail = `KO ${count}`;
         this.npcs.spawnHostileWave(count, this.playerX, this.playerZ);
         this.health = Math.min(this.maxHealth, this.health + 25);
-        this.showToast(`Wave ${this.mission.wave} Incoming!`);
+        this.showToast(`Wave ${this.mission.wave} · +$${step.rewardCash}`);
       } else if (this.mode !== 'free_roam') {
         this.mission.completed = true;
         this.victory = true;
-        this.outcomeReason = `${this.mission.objectiveTitle} Completed!`;
+        this.outcomeReason = `+$${this.mission.rewardCash}`;
         this.audio.playPickup();
         this.setGameState('gameover');
       } else {
-        this.mission.objectiveDetail = 'City explored! Roam freely, drive vehicles, or battle police.';
+        this.mission.objectiveDetail = 'Free Roam';
       }
     }
   }
@@ -706,6 +803,11 @@ export class IndianBhaiEngine {
           this.hitstopTimer = 0.045;
           this.eliminations++;
           this.score += bestNpc.role === 'police' ? 150 : 100;
+          if (bestNpc.role === 'hostile') {
+            this.addMoney(bestNpc.isPracticeTarget ? 20 : 60);
+          } else if (bestNpc.role === 'police') {
+            this.addMoney(90);
+          }
           if (bestNpc.role === 'hostile' || bestNpc.isPracticeTarget) {
             this.mission.allyScore++;
             this.advanceMissionTrigger('eliminate');
@@ -810,9 +912,13 @@ export class IndianBhaiEngine {
 
     // Mission briefcase visibility
     const activeStep = this.mission.steps[this.mission.activeStepIndex];
-    if (this.mode === 'mission_battle' && activeStep && activeStep.id === 'mb_2') {
+    if (this.mode === 'mission_battle' && activeStep && (activeStep.id === 'mb_2' || activeStep.id === 'ch_1')) {
       this.briefcaseMesh.visible = true;
-      this.briefcaseMesh.position.set(28, 0.9 + Math.sin(this.elapsedSeconds * 3) * 0.1, 24);
+      this.briefcaseMesh.position.set(
+        activeStep.targetX,
+        0.9 + Math.sin(this.elapsedSeconds * 3) * 0.1,
+        activeStep.targetZ,
+      );
       this.briefcaseMesh.rotation.y += dt * 1.8;
     } else {
       this.briefcaseMesh.visible = false;
@@ -1039,7 +1145,8 @@ export class IndianBhaiEngine {
             this.mission.allyScore++;
             if (this.mode === 'team_battle' && this.mission.allyScore >= this.mission.targetScore) {
               this.victory = true;
-              this.outcomeReason = 'Saffron Squad Won Team Battle!';
+              this.addMoney(this.mission.rewardCash);
+              this.outcomeReason = `+$${this.mission.rewardCash}`;
               this.setGameState('gameover');
             }
           }
@@ -1054,7 +1161,8 @@ export class IndianBhaiEngine {
       }
       if (this.mission.allyScore >= this.mission.targetScore) {
         this.victory = true;
-        this.outcomeReason = 'Saffron Squad Won Team Battle!';
+        this.addMoney(this.mission.rewardCash);
+        this.outcomeReason = `+$${this.mission.rewardCash}`;
         this.setGameState('gameover');
       }
     }
@@ -1123,6 +1231,12 @@ export class IndianBhaiEngine {
     }
   }
 
+  private getPickupDisplayName(kind: WeaponPickupData['weaponId']): string {
+    if (kind === 'cash') return '$120';
+    if (kind === 'medkit') return 'HP +45';
+    return WEAPON_SPECS[kind].name;
+  }
+
   private emitHud() {
     const pickup = this.findNearestPickup();
     const veh = this.findNearestVehicle();
@@ -1137,7 +1251,9 @@ export class IndianBhaiEngine {
       else if (n.role === 'friendly') blips.push({ x: n.x, z: n.z, kind: 'ally' });
     }
     for (const p of this.pickups) {
-      if (!p.data.collected) blips.push({ x: p.data.x, z: p.data.z, kind: 'pickup' });
+      if (!p.data.collected) {
+        blips.push({ x: p.data.x, z: p.data.z, kind: p.data.weaponId === 'cash' ? 'cash' : 'pickup' });
+      }
     }
     for (const v of this.vehicles.vehicles) {
       if (!v.occupiedByPlayer) blips.push({ x: v.x, z: v.z, kind: 'vehicle' });
@@ -1147,10 +1263,12 @@ export class IndianBhaiEngine {
     this.callbacks.onHudUpdate({
       health: Math.round(this.health),
       maxHealth: this.maxHealth,
+      money: this.money,
       score: Math.round(this.score),
       eliminations: this.eliminations,
       elapsedSeconds: Math.floor(this.elapsedSeconds),
       mode: this.mode,
+      missionId: this.missionId,
       equippedWeapon: this.equippedWeapon,
       inventory: this.inventory,
       reloading: this.reloading,
@@ -1162,12 +1280,18 @@ export class IndianBhaiEngine {
       vehicleName: this.currentVehicle?.displayName || '',
       vehicleSpeedKmh: this.currentVehicle ? Math.round(Math.abs(this.currentVehicle.speed) * 4.2) : 0,
       nearbyPickup: pickup
-        ? { id: pickup.data.id, weaponId: pickup.data.weaponId, name: WEAPON_SPECS[pickup.data.weaponId].name }
+        ? {
+            id: pickup.data.id,
+            weaponId: pickup.data.weaponId,
+            name: this.getPickupDisplayName(pickup.data.weaponId),
+          }
         : null,
       nearbyVehicle: veh ? { id: veh.id, name: veh.displayName } : null,
       nearbyInteractable: interactable,
       objectiveTitle: this.mission.objectiveTitle,
-      objectiveDetail: activeStep ? `${activeStep.title} (${activeStep.currentCount}/${activeStep.requiredCount})` : this.mission.objectiveDetail,
+      objectiveDetail: activeStep
+        ? `${activeStep.targetLabel} ${activeStep.currentCount}/${activeStep.requiredCount}`
+        : this.mission.objectiveDetail,
       objectiveMarker: activeStep ? { x: activeStep.targetX, z: activeStep.targetZ } : null,
       wave: this.mission.wave,
       allyScore: this.mission.allyScore,
@@ -1250,6 +1374,7 @@ export class IndianBhaiEngine {
     this.camera.aspect = w / Math.max(1, h);
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+    this.renderer.render(this.scene, this.camera);
   };
 
   private attachEvents() {

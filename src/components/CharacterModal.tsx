@@ -1,6 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { Upload, Trash2, CheckCircle2, AlertTriangle, X, UserCheck } from 'lucide-react';
+import {
+  Upload,
+  Trash2,
+  CheckCircle2,
+  AlertTriangle,
+  X,
+  UserCheck,
+  Bone,
+  Box,
+  Footprints,
+  Pause,
+} from 'lucide-react';
 import {
   createBuiltInCharacterController,
   createCustomFbxCharacterController,
@@ -43,8 +54,11 @@ export const CharacterModal: React.FC<CharacterModalProps> = ({
   const [pendingImport, setPendingImport] = useState<PendingImport | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [loadingFbx, setLoadingFbx] = useState(false);
+  const [previewWalking, setPreviewWalking] = useState(true);
+  const previewWalkingRef = useRef(previewWalking);
+  previewWalkingRef.current = previewWalking;
 
-  // 3D Live Preview Canvas (on-demand + light turntable)
+  // 3D Live Preview Canvas with animated walk/idle test
   useEffect(() => {
     const el = previewContainerRef.current;
     if (!el) return;
@@ -59,12 +73,15 @@ export const CharacterModal: React.FC<CharacterModalProps> = ({
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(42, (el.clientWidth || 260) / (el.clientHeight || 280), 0.1, 40);
     camera.position.set(0, 1.35, 3.2);
-    camera.lookAt(0, 0.95, 0);
+    camera.lookAt(0, 0.92, 0);
 
-    scene.add(new THREE.HemisphereLight(0x9ec5ff, 0x3b2f2f, 1.2));
-    const dir = new THREE.DirectionalLight(0xfff1d6, 1.8);
-    dir.position.set(2, 4, 3);
+    scene.add(new THREE.HemisphereLight(0xbfe3ff, 0x42332a, 1.45));
+    const dir = new THREE.DirectionalLight(0xfff1d6, 2.0);
+    dir.position.set(2.5, 4.5, 3.5);
     scene.add(dir);
+    const rim = new THREE.DirectionalLight(0x60a5fa, 0.8);
+    rim.position.set(-2.5, 2.2, -3);
+    scene.add(rim);
 
     const floor = new THREE.Mesh(
       new THREE.CylinderGeometry(0.95, 1.05, 0.08, 24),
@@ -73,7 +90,11 @@ export const CharacterModal: React.FC<CharacterModalProps> = ({
     floor.position.y = -0.04;
     scene.add(floor);
 
-    let activeController: { root: THREE.Group; updateAnimation: (dt: number, input: any) => void; dispose: () => void } | null = null;
+    let activeController: {
+      root: THREE.Group;
+      updateAnimation: (dt: number, input: any) => void;
+      dispose: () => void;
+    } | null = null;
     let disposed = false;
 
     const mountModel = async () => {
@@ -84,8 +105,12 @@ export const CharacterModal: React.FC<CharacterModalProps> = ({
         const buf = await loadFbxBuffer(previewPreset.fbxStorageKey);
         if (disposed) return;
         if (buf) {
-          const parsed = parseAndAnalyzeFbxBuffer(buf);
-          activeController = createCustomFbxCharacterController(parsed.object);
+          try {
+            const parsed = parseAndAnalyzeFbxBuffer(buf);
+            activeController = createCustomFbxCharacterController(parsed.object);
+          } catch {
+            activeController = createBuiltInCharacterController(previewPreset);
+          }
         } else {
           activeController = createBuiltInCharacterController(previewPreset);
         }
@@ -100,7 +125,7 @@ export const CharacterModal: React.FC<CharacterModalProps> = ({
     mountModel();
 
     let rafId = 0;
-    let angle = 0.2;
+    let angle = 0.25;
     let last = performance.now();
     const loop = () => {
       if (disposed) return;
@@ -108,11 +133,11 @@ export const CharacterModal: React.FC<CharacterModalProps> = ({
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       if (activeController) {
-        angle += dt * 0.65;
+        angle += dt * 0.55;
         activeController.root.rotation.y = angle;
         activeController.updateAnimation(dt, {
-          speed: 0,
-          maxRunSpeed: 8,
+          speed: previewWalkingRef.current ? 4.4 : 0,
+          maxRunSpeed: 8.6,
           turnDelta: 0,
           grounded: true,
           verticalVel: 0,
@@ -145,7 +170,7 @@ export const CharacterModal: React.FC<CharacterModalProps> = ({
 
     setImportError(null);
     if (!file.name.toLowerCase().endsWith('.fbx')) {
-      setImportError('Please select a valid .fbx 3D character model file.');
+      setImportError('Select a .fbx 3D file');
       return;
     }
 
@@ -162,9 +187,7 @@ export const CharacterModal: React.FC<CharacterModalProps> = ({
       });
     } catch (err) {
       setPendingImport(null);
-      setImportError(
-        `Could not parse FBX file: ${err instanceof Error ? err.message : 'Unsupported or corrupted binary FBX.'}`,
-      );
+      setImportError(err instanceof Error ? err.message : 'Invalid FBX');
     } finally {
       setLoadingFbx(false);
     }
@@ -179,9 +202,10 @@ export const CharacterModal: React.FC<CharacterModalProps> = ({
     const newPreset: CharacterPreset = {
       id,
       name: pendingImport.fileName.slice(0, 22),
-      subtitle: pendingImport.analysis.compatible
-        ? `FBX Rigged · ${pendingImport.analysis.boneCount} bones`
-        : 'FBX Static Mesh (Unrigged)',
+      subtitle:
+        pendingImport.analysis.boneCount > 0
+          ? `3D · ${pendingImport.analysis.boneCount} Bones`
+          : '3D Mesh',
       shirtColor: '#f59e0b',
       jacketColor: '#1e293b',
       pantsColor: '#0f172a',
@@ -212,18 +236,13 @@ export const CharacterModal: React.FC<CharacterModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-3 sm:p-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-6">
       <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-slate-700 bg-[#111521] text-slate-100 shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
-          <div>
-            <h2 className="font-display text-xl font-bold tracking-wide text-amber-400">
-              CHARACTER SELECT & FBX IMPORT
-            </h2>
-            <p className="text-xs text-slate-400">
-              Switch heroes or import rigged .fbx models from Android storage or computer
-            </p>
-          </div>
+          <h2 className="font-display text-xl font-bold tracking-wide text-amber-400">
+            HEROES & .FBX
+          </h2>
           <button
             type="button"
             onClick={onClose}
@@ -236,11 +255,11 @@ export const CharacterModal: React.FC<CharacterModalProps> = ({
 
         {/* Body */}
         <div className="grid flex-1 grid-cols-1 gap-4 overflow-y-auto modal-scroll p-4 md:grid-cols-12">
-          {/* Left: Character List + Import Button */}
+          {/* Left: Character List + Import */}
           <div className="flex flex-col gap-3 md:col-span-7">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Available Characters ({characters.length})
+              <span className="font-mono-num text-xs font-semibold text-slate-400">
+                {characters.length} 3D
               </span>
               <input
                 ref={fileInputRef}
@@ -256,13 +275,13 @@ export const CharacterModal: React.FC<CharacterModalProps> = ({
                 className="flex min-h-[40px] items-center gap-2 rounded-md bg-amber-500 px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 whitespace-nowrap"
               >
                 <Upload className="h-4 w-4" />
-                {loadingFbx ? 'Analyzing FBX...' : 'Import Character (.fbx)'}
+                {loadingFbx ? '...' : 'Import .FBX'}
               </button>
             </div>
 
             {importError && (
-              <div className="flex items-start gap-2 rounded-md border border-red-500/60 bg-red-950/60 p-3 text-xs text-red-200">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+              <div className="flex items-center gap-2 rounded-md border border-red-500/60 bg-red-950/60 p-2.5 text-xs text-red-200">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-red-400" />
                 <span>{importError}</span>
               </div>
             )}
@@ -271,18 +290,12 @@ export const CharacterModal: React.FC<CharacterModalProps> = ({
             {pendingImport && (
               <div className="rounded-md border border-amber-400/70 bg-amber-950/30 p-3 text-xs">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-amber-300">
-                    FBX Preview: {pendingImport.fileName}.fbx
-                  </span>
-                  <span
-                    className={`font-semibold ${
-                      pendingImport.analysis.compatible ? 'text-emerald-400' : 'text-amber-300'
-                    }`}
-                  >
-                    {pendingImport.analysis.compatible ? 'Rigged Humanoid' : 'Unrigged / Limited'}
+                  <span className="font-bold text-amber-300 truncate">{pendingImport.fileName}</span>
+                  <span className="flex items-center gap-1 font-semibold text-emerald-400 whitespace-nowrap">
+                    <Bone className="h-3.5 w-3.5" />
+                    {pendingImport.analysis.boneCount}
                   </span>
                 </div>
-                <p className="mt-1 text-slate-300">{pendingImport.analysis.statusMessage}</p>
                 <div className="mt-2.5 flex items-center gap-2">
                   <button
                     type="button"
@@ -290,14 +303,15 @@ export const CharacterModal: React.FC<CharacterModalProps> = ({
                     className="flex min-h-[38px] items-center gap-1.5 rounded-md bg-emerald-500 px-3 py-1.5 font-semibold text-slate-950 hover:bg-emerald-400"
                   >
                     <CheckCircle2 className="h-4 w-4" />
-                    Confirm & Use Character
+                    Use 3D Hero
                   </button>
                   <button
                     type="button"
                     onClick={() => setPendingImport(null)}
-                    className="min-h-[38px] rounded-md border border-slate-600 px-3 py-1.5 font-semibold text-slate-200 hover:bg-slate-800"
+                    aria-label="Cancel import"
+                    className="flex h-[38px] w-[38px] items-center justify-center rounded-md border border-slate-600 text-slate-200 hover:bg-slate-800"
                   >
-                    Cancel Preview
+                    <X className="h-4 w-4" />
                   </button>
                 </div>
               </div>
@@ -326,20 +340,18 @@ export const CharacterModal: React.FC<CharacterModalProps> = ({
                         setPreviewPreset(char);
                         onSelectCharacter(char);
                       }}
-                      className="flex flex-1 items-center gap-3 text-left"
+                      className="flex flex-1 items-center gap-3 text-left min-w-0"
                     >
                       <span
-                        className="h-9 w-9 shrink-0 rounded-md border border-white/15"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-white/15"
                         style={{ backgroundColor: char.shirtColor }}
-                      />
+                      >
+                        <Box className="h-4 w-4 text-slate-950/70" />
+                      </span>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 text-sm font-semibold text-white truncate">
                           {char.name}
-                          {isActive && (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-400">
-                              <UserCheck className="h-3.5 w-3.5" /> Active
-                            </span>
-                          )}
+                          {isActive && <UserCheck className="h-3.5 w-3.5 shrink-0 text-amber-400" />}
                         </div>
                         <div className="text-xs text-slate-400 truncate">{char.subtitle}</div>
                       </div>
@@ -364,19 +376,35 @@ export const CharacterModal: React.FC<CharacterModalProps> = ({
           {/* Right: 3D Preview Stage */}
           <div className="flex flex-col justify-between rounded-md border border-slate-800 bg-[#0b0e16] p-3 md:col-span-5">
             <div className="flex items-center justify-between text-xs text-slate-400">
-              <span className="font-semibold text-slate-200">
-                {pendingImport ? `Preview: ${pendingImport.fileName}` : previewPreset.name}
+              <span className="font-semibold text-slate-200 truncate">
+                {pendingImport ? pendingImport.fileName : previewPreset.name}
               </span>
-              <span>Auto-Grounded · 1.78m</span>
+              <button
+                type="button"
+                onClick={() => setPreviewWalking((v) => !v)}
+                aria-label="Toggle walk preview"
+                className={`flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-semibold ${
+                  previewWalking
+                    ? 'border-amber-400/70 bg-amber-500/20 text-amber-300'
+                    : 'border-slate-700 bg-slate-800 text-slate-300'
+                }`}
+              >
+                {previewWalking ? <Footprints className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+                {previewWalking ? 'Walk' : 'Idle'}
+              </button>
             </div>
             <div
               ref={previewContainerRef}
               className="my-2 h-[220px] w-full overflow-hidden rounded-md bg-gradient-to-b from-slate-900 to-[#0d0f17] sm:h-[260px]"
             />
-            <div className="text-[11px] text-slate-400">
-              {pendingImport
-                ? `Meshes: ${pendingImport.analysis.meshCount} · Skinned: ${pendingImport.analysis.skinnedMeshCount} · Bones: ${pendingImport.analysis.boneCount}`
-                : previewPreset.rigStatus || previewPreset.subtitle}
+            <div className="flex items-center justify-between text-[11px] text-slate-400">
+              <span className="flex items-center gap-1">
+                <Bone className="h-3.5 w-3.5 text-amber-400" />
+                {pendingImport
+                  ? `${pendingImport.analysis.boneCount} · ${pendingImport.analysis.meshCount} 3D`
+                  : previewPreset.rigStatus || previewPreset.subtitle}
+              </span>
+              <span>1.78m</span>
             </div>
           </div>
         </div>
